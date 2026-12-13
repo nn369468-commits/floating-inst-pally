@@ -1,7 +1,8 @@
 package com.pally.floatinginst;
 
 import android.annotation.SuppressLint;
-import android.app.DownloadManager;
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
@@ -9,12 +10,12 @@ import android.content.res.Resources;
 import android.graphics.Bitmap;
 import android.graphics.PixelFormat;
 import android.net.Uri;
-import android.os.Environment;
 import android.os.Message;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewGroup;
 import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.webkit.CookieManager;
@@ -23,26 +24,32 @@ import android.webkit.PermissionRequest;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
 import android.webkit.WebResourceRequest;
+import android.webkit.WebResourceResponse;
 import android.webkit.WebSettings;
 import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import android.widget.EditText;
 import android.widget.FrameLayout;
 import android.widget.HorizontalScrollView;
-import android.widget.LinearLayout;
 import android.widget.ImageButton;
 import android.widget.ImageView;
+import android.widget.LinearLayout;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import java.net.URLEncoder;
-import android.content.ClipData;
-import android.content.ClipboardManager;
-import java.util.Locale;
+import java.io.ByteArrayInputStream;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
 
 /** One floating browser window: draggable, resizable, minimizable overlay hosting a full WebView. */
-public class FloatingWindow {
+public class FloatingWindow implements WindowMenu.Host {
+
+    interface NameCallback {
+        void onName(String name);
+    }
 
     private final FloatingService service;
     private final WindowManager wm;
@@ -51,14 +58,14 @@ public class FloatingWindow {
     private final View contentArea;
     private final View grip;
     private final View titleBar;
-    private WebView web; // active tab's WebView
+    private WebView web;
     private static final int MAX_TABS = 10;
-    private final java.util.ArrayList<Tab> tabs = new java.util.ArrayList<>();
+    private final ArrayList<Tab> tabs = new ArrayList<>();
     private Tab activeTab;
-    private FrameLayout webContainer;
-    private LinearLayout tabStrip;
-    private HorizontalScrollView tabScroll;
-    private View.OnTouchListener activateListener;
+    private final FrameLayout webContainer;
+    private final LinearLayout tabStrip;
+    private final HorizontalScrollView tabScroll;
+    private final View.OnTouchListener activateListener;
     private final float density;
 
     /** One browser tab: its own WebView plus the UI state restored when it becomes active. */
@@ -70,6 +77,7 @@ public class FloatingWindow {
         int progress = 100;
         boolean desktop = false;
     }
+
     private final EditText address;
     private final TextView titleView;
     private final ImageView favicon;
@@ -77,19 +85,16 @@ public class FloatingWindow {
 
     private boolean collapsed = false;
     private boolean maximized = false;
-    private boolean desktopMode = false;
     private int expandedHeight;
     private int savedBX, savedBY, savedBW, savedBH;
-    private static int spawnIndex = 0;
+    private boolean focusActive = false;
 
-    // Fullscreen video state
     private View customView;
     private WebChromeClient.CustomViewCallback customViewCallback;
     private int savedX, savedY, savedW, savedH;
 
-    // Per-session per-origin consent memory
-    private static final java.util.Set<String> geoAllowed = new java.util.HashSet<>();
-    private static final java.util.Set<String> geoDenied = new java.util.HashSet<>();
+    private static final Set<String> geoAllowed = new HashSet<>();
+    private static final Set<String> geoDenied = new HashSet<>();
     private final View windowBody;
 
     private final int minW;
@@ -107,9 +112,9 @@ public class FloatingWindow {
         screenW = res.getDisplayMetrics().widthPixels;
         screenH = res.getDisplayMetrics().heightPixels;
         density = res.getDisplayMetrics().density;
-        minW = (int) (150 * density);
-        minH = (int) (150 * density);
-        narrowLimit = (int) (240 * density);
+        minW = dp(150);
+        minH = dp(150);
+        narrowLimit = dp(240);
 
         root = LayoutInflater.from(service).inflate(R.layout.floating_window, null, false);
         windowBody = root.findViewById(R.id.windowBody);
@@ -127,10 +132,10 @@ public class FloatingWindow {
         webContainer = root.findViewById(R.id.webContainer);
         tabStrip = root.findViewById(R.id.tabStrip);
         tabScroll = root.findViewById(R.id.tabScroll);
-        root.findViewById(R.id.btnNewTab).setOnClickListener(v -> openNewTab(FloatingService.HOME_URL));
+        TextView btnNewTab = root.findViewById(R.id.btnNewTab);
 
         lp = new WindowManager.LayoutParams(
-                WindowGeometry.START_W_FRAC > 0 ? Math.round(screenW * WindowGeometry.START_W_FRAC) : 0,
+                Math.round(screenW * WindowGeometry.START_W_FRAC),
                 Math.round(screenH * WindowGeometry.START_H_FRAC),
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
@@ -140,14 +145,10 @@ public class FloatingWindow {
                 PixelFormat.TRANSLUCENT);
         lp.gravity = Gravity.TOP | Gravity.START;
         lp.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE;
-        // First window: size and place the owner chose (from his screenshot). Each later one steps right and
-        // down, wrapping back to the first spot so it never leaves the screen. Moving/resizing is unchanged.
-        int[] pos = WindowGeometry.spawn(service.windows.size(), screenW, screenH, lp.width, lp.height,
-                (int) (28 * density));
+        int[] pos = WindowGeometry.spawn(service.windows.size(), screenW, screenH, lp.width, lp.height, dp(28));
         lp.x = pos[0];
         lp.y = pos[1];
         expandedHeight = lp.height;
-
 
         ImageButton btnMenu = root.findViewById(R.id.btnMenu);
         btnMenu.setOnClickListener(v -> showWindowMenu(v));
@@ -155,6 +156,7 @@ public class FloatingWindow {
         btnMin.setOnClickListener(v -> toggleCollapsed());
         btnMax.setOnClickListener(v -> toggleMaximized());
         btnGo.setOnClickListener(v -> navigate(address.getText().toString()));
+        btnNewTab.setOnClickListener(v -> openNewTab(Prefs.home(service)));
 
         address.setOnEditorActionListener((v, actionId, event) -> {
             if (actionId == EditorInfo.IME_ACTION_GO || actionId == EditorInfo.IME_NULL) {
@@ -164,8 +166,6 @@ public class FloatingWindow {
             return false;
         });
 
-        // Focus handoff: the window is not focusable by default so the app underneath keeps
-        // the keyboard. Touching this window makes it focusable; touching outside gives it back.
         View.OnTouchListener activate = (v, e) -> {
             if (e.getActionMasked() == MotionEvent.ACTION_DOWN) activateFocus();
             return false;
@@ -180,7 +180,6 @@ public class FloatingWindow {
         titleBar.setOnTouchListener(new DragTouchListener());
         grip.setOnTouchListener(new ResizeTouchListener());
 
-        // Hardware back: page history first, then collapse the window.
         root.setFocusableInTouchMode(true);
         root.setOnKeyListener((v, keyCode, event) -> {
             if (keyCode == android.view.KeyEvent.KEYCODE_BACK
@@ -212,13 +211,13 @@ public class FloatingWindow {
     private Tab createTab() {
         Tab t = new Tab();
         t.web = new WebView(service);
+        t.desktop = Prefs.desktopDefault(service);
         t.web.setOnTouchListener(activateListener);
         configureWebView(t);
         tabs.add(t);
         return t;
     }
 
-    /** Opens a new tab in this window and switches to it. Returns null at the tab cap. */
     private Tab openNewTab(String url) {
         if (customView != null) return null;
         if (tabs.size() >= MAX_TABS) {
@@ -228,32 +227,37 @@ public class FloatingWindow {
         if (collapsed) toggleCollapsed();
         Tab t = createTab();
         activateTab(t);
-        if (url != null) { t.url = url; address.setText(url); web.loadUrl(url); }
+        if (url != null) {
+            t.url = url;
+            address.setText(url);
+            web.loadUrl(url);
+        }
         refreshTabs();
         return t;
     }
 
-    /** Swap the visible WebView and restore the address/title/icon/progress of that tab. */
     private void activateTab(Tab t) {
-        if (t == activeTab) return;
+        if (t == null || t == activeTab) return;
         if (activeTab != null) {
             try { activeTab.web.onPause(); } catch (Exception ignored) {}
             try { webContainer.removeView(activeTab.web); } catch (Exception ignored) {}
         }
         activeTab = t;
         web = t.web;
-        if (web.getParent() != null) ((android.view.ViewGroup) web.getParent()).removeView(web);
+        try {
+            WebSettings s = web.getSettings();
+            s.setUserAgentString(t.desktop ? Prefs.DESKTOP_UA : null);
+        } catch (Exception ignored) {}
+        if (web.getParent() != null) ((ViewGroup) web.getParent()).removeView(web);
         webContainer.addView(web, new FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT));
         try { web.onResume(); } catch (Exception ignored) {}
-        if (focusActive) {
-            // keep keyboard focus on the page after a switch
-            web.requestFocus();
-        }
+        if (focusActive) web.requestFocus();
         address.setText(t.url == null ? "" : t.url);
         titleView.setText(t.title == null || t.title.isEmpty()
                 ? service.getString(R.string.app_name) : t.title);
-        if (t.icon != null) favicon.setImageBitmap(t.icon); else favicon.setImageResource(R.drawable.ic_globe);
+        if (t.icon != null) favicon.setImageBitmap(t.icon);
+        else favicon.setImageResource(R.drawable.ic_globe);
         progress.setProgress(t.progress);
         progress.setVisibility(t.progress >= 100 ? View.GONE : View.VISIBLE);
         refreshTabs();
@@ -284,14 +288,15 @@ public class FloatingWindow {
             t.web.setWebViewClient(new WebViewClient());
             t.web.setWebChromeClient(null);
             t.web.loadUrl("about:blank");
-            if (t.web.getParent() != null) ((android.view.ViewGroup) t.web.getParent()).removeView(t.web);
+            if (t.web.getParent() != null) ((ViewGroup) t.web.getParent()).removeView(t.web);
             t.web.destroy();
         } catch (Exception ignored) {}
     }
 
-    private int dp(int v) { return (int) (v * density); }
+    private int dp(int v) {
+        return (int) (v * density);
+    }
 
-    /** Rebuild the tab chips. Cheap: at most MAX_TABS children. */
     private void refreshTabs() {
         if (tabStrip == null) return;
         String[] labels = new String[tabs.size()];
@@ -312,9 +317,6 @@ public class FloatingWindow {
         }
     }
 
-    private boolean focusActive = false;
-
-    /** Make this window the keyboard target (user touched it). */
     private void activateFocus() {
         if (focusActive || !root.isAttachedToWindow()) return;
         focusActive = true;
@@ -322,8 +324,8 @@ public class FloatingWindow {
         try { wm.updateViewLayout(root, lp); } catch (Exception ignored) {}
         root.postDelayed(() -> {
             if (!focusActive) return;
-            android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager)
-                    service.getSystemService(Context.INPUT_METHOD_SERVICE);
+            android.view.inputmethod.InputMethodManager imm =
+                    (android.view.inputmethod.InputMethodManager) service.getSystemService(Context.INPUT_METHOD_SERVICE);
             View f = root.findFocus();
             if (imm != null && f != null && f.onCheckIsTextEditor()) {
                 imm.restartInput(f);
@@ -332,13 +334,12 @@ public class FloatingWindow {
         }, 120);
     }
 
-    /** Give keyboard focus back to the app underneath (user touched outside). */
     private void releaseFocus() {
         if (!focusActive) return;
         focusActive = false;
         try {
-            android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager)
-                    service.getSystemService(Context.INPUT_METHOD_SERVICE);
+            android.view.inputmethod.InputMethodManager imm =
+                    (android.view.inputmethod.InputMethodManager) service.getSystemService(Context.INPUT_METHOD_SERVICE);
             if (imm != null) imm.hideSoftInputFromWindow(root.getWindowToken(), 0);
         } catch (Exception ignored) {}
         try { address.clearFocus(); web.clearFocus(); } catch (Exception ignored) {}
@@ -359,6 +360,14 @@ public class FloatingWindow {
         return t == null || t.length() == 0 ? service.getString(R.string.app_name) : t.toString();
     }
 
+    String currentUrl() {
+        try {
+            return web == null ? "" : web.getUrl();
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
     void bringToFront() {
         if (root.isAttachedToWindow()) wm.updateViewLayout(root, lp);
     }
@@ -375,10 +384,9 @@ public class FloatingWindow {
             grip.setVisibility(View.VISIBLE);
             lp.height = expandedHeight;
         }
-        wm.updateViewLayout(root, lp);
+        try { wm.updateViewLayout(root, lp); } catch (Exception ignored) {}
     }
 
-    /** Toggle between the window's saved bounds and full screen. */
     private void toggleMaximized() {
         if (collapsed) toggleCollapsed();
         if (maximized) {
@@ -395,92 +403,69 @@ public class FloatingWindow {
         try { wm.updateViewLayout(root, lp); } catch (Exception ignored) {}
     }
 
-    /** Below a narrow threshold, hide favicon/title so the control buttons stay reachable. */
     private void applyNarrowMode() {
         boolean narrow = lp.width < narrowLimit;
         int vis = narrow ? View.GONE : View.VISIBLE;
         if (favicon.getVisibility() != vis) {
             favicon.setVisibility(vis);
             titleView.setVisibility(vis);
-            int d = (int) (4 * Resources.getSystem().getDisplayMetrics().density);
+            int d = dp(4);
             if (narrow) titleBar.setPadding(d, 0, d, 0);
-            else titleBar.setPadding((int) (10 * Resources.getSystem().getDisplayMetrics().density), 0,
-                    (int) (6 * Resources.getSystem().getDisplayMetrics().density), 0);
+            else titleBar.setPadding(dp(10), 0, dp(6), 0);
         }
     }
 
-    /** Per-window three-dot menu; every entry does something real. */
+    // ------------------------------------------------------------- the menu
+
     private void showWindowMenu(View anchor) {
-        android.widget.PopupMenu pm = new android.widget.PopupMenu(service, anchor);
-        android.view.Menu m = pm.getMenu();
-        m.add(0, 1, 0, service.getString(R.string.menu_back));
-        m.add(0, 2, 1, service.getString(R.string.menu_forward));
-        m.add(0, 3, 2, service.getString(R.string.menu_reload));
-        m.add(0, 4, 3, service.getString(R.string.menu_copy_link));
-        m.add(0, 5, 4, service.getString(R.string.menu_translate));
-        m.add(0, 6, 5, service.getString(R.string.menu_desktop)).setCheckable(true).setChecked(activeTab.desktop);
-        m.add(0, 7, 6, service.getString(AdBlocker.enabled
-                ? R.string.menu_adblock_on : R.string.menu_adblock_off))
-                .setCheckable(true).setChecked(AdBlocker.enabled);
-        m.add(0, 8, 7, service.getString(R.string.menu_history));
-        m.add(0, 9, 8, service.getString(R.string.menu_clear_history));
-        m.add(0, 10, 9, service.getString(R.string.menu_settings));
-        m.add(0, 11, 10, service.getString(R.string.menu_downloads));
-        pm.setOnMenuItemClickListener(item -> {
-            switch (item.getItemId()) {
-                case 1: if (web.canGoBack()) web.goBack(); return true;
-                case 2: if (web.canGoForward()) web.goForward(); return true;
-                case 3: web.reload(); return true;
-                case 4: copyLink(); return true;
-                case 5: translatePage(); return true;
-                case 6: setDesktopMode(!activeTab.desktop); return true;
-                case 7: AdBlocker.enabled = !AdBlocker.enabled; return true;
-                case 8: showHistoryDialog(); return true;
-                case 11: DownloadsDialog.show(service); return true;
-                case 9:
-                    HistoryStore.clear(service);
-                    Toast.makeText(service, R.string.history_cleared, Toast.LENGTH_SHORT).show();
-                    return true;
-                case 10:
-                    try {
-                        Intent i = new Intent(service, MainActivity.class);
-                        i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-                        service.startActivity(i);
-                    } catch (Exception ignored) {}
-                    return true;
-                default: return false;
-            }
-        });
-        pm.show();
+        WindowMenu.show(service, this);
     }
 
-    private void copyLink() {
-        String url = web.getUrl();
-        if (url == null) return;
+    @Override
+    public void goBack() {
+        if (web != null && web.canGoBack()) web.goBack();
+    }
+
+    @Override
+    public void goForward() {
+        if (web != null && web.canGoForward()) web.goForward();
+    }
+
+    @Override
+    public void reload() {
+        if (web != null) web.reload();
+    }
+
+    @Override
+    public void copyLink() {
+        String url = currentUrl();
+        if (url == null || url.isEmpty()) return;
         try {
             ClipboardManager cm = (ClipboardManager) service.getSystemService(Context.CLIPBOARD_SERVICE);
-            cm.setPrimaryClip(ClipData.newPlainText("url", url));
+            if (cm != null) cm.setPrimaryClip(ClipData.newPlainText("url", url));
             Toast.makeText(service, R.string.link_copied, Toast.LENGTH_SHORT).show();
         } catch (Exception ignored) {}
     }
 
-    /** Opens the current page inside Google Translate (Arabic target). */
-    private void translatePage() {
-        String url = web.getUrl();
+    @Override
+    public void translate() {
+        String url = currentUrl();
         if (url == null || !url.startsWith("http")) return;
-        try {
-            web.loadUrl("https://translate.google.com/translate?sl=auto&tl=ar&u="
-                    + URLEncoder.encode(url, "UTF-8"));
-        } catch (Exception ignored) {}
+        web.loadUrl("https://translate.google.com/translate?sl=auto&tl=ar&u=" + Prefs.enc(url));
     }
 
-    private void setDesktopMode(boolean on) {
-        desktopMode = on;
+    @Override
+    public boolean desktop() {
+        return activeTab != null && activeTab.desktop;
+    }
+
+    @Override
+    public void setDesktop(boolean on) {
+        if (activeTab == null) return;
         activeTab.desktop = on;
         WebSettings s = web.getSettings();
         if (on) {
-            s.setUserAgentString("Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 "
-                    + "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36");
+            s.setUserAgentString(Prefs.DESKTOP_UA);
             s.setUseWideViewPort(true);
             s.setLoadWithOverviewMode(true);
         } else {
@@ -489,57 +474,244 @@ public class FloatingWindow {
         web.reload();
     }
 
-    /** Local history list; tap reopens in this window. Stored on-device only. */
-    private void showHistoryDialog() {
+    @Override
+    public boolean adBlock() {
+        return AdBlocker.enabled;
+    }
+
+    @Override
+    public void setAdBlock(boolean on) {
+        Prefs.setAdBlock(service, on);
+        if (web != null) web.reload();
+    }
+
+    @Override
+    public boolean dateFix() {
+        return Prefs.dateFix(service);
+    }
+
+    @Override
+    public void setDateFix(boolean on) {
+        Prefs.setDateFix(service, on);
+        if (on) {
+            injectFix(web);
+        } else if (web != null) {
+            web.reload();
+        }
+    }
+
+    private void injectFix(WebView w) {
+        if (w == null || !Prefs.dateFix(service)) return;
+        try { w.evaluateJavascript(PageFix.JS, null); } catch (Exception ignored) {}
+    }
+
+    @Override
+    public void toastMsg(int res) {
+        Toast.makeText(service, res, Toast.LENGTH_SHORT).show();
+    }
+
+    @Override
+    public void openSettings() {
         try {
-            final java.util.List<HistoryStore.Entry> items = HistoryStore.list(service);
-            android.app.AlertDialog.Builder b = new android.app.AlertDialog.Builder(service);
-            b.setTitle(R.string.menu_history);
-            if (items.isEmpty()) {
-                b.setMessage(R.string.history_empty);
-                b.setPositiveButton(android.R.string.ok, null);
-            } else {
-                String[] labels = new String[items.size()];
-                for (int i = 0; i < items.size(); i++) {
-                    HistoryStore.Entry e = items.get(i);
-                    labels[i] = (e.title == null || e.title.isEmpty()) ? e.url : e.title;
-                }
-                b.setItems(labels, (d, which) -> {
-                    if (collapsed) toggleCollapsed();
-                    web.loadUrl(items.get(which).url);
-                });
-                b.setNegativeButton(R.string.menu_clear_history, (d, w) -> {
-                    HistoryStore.clear(service);
-                    Toast.makeText(service, R.string.history_cleared, Toast.LENGTH_SHORT).show();
-                });
-                b.setPositiveButton(R.string.close, null);
-            }
-            android.app.AlertDialog dialog = b.create();
-            if (dialog.getWindow() != null) {
-                dialog.getWindow().setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY);
-            }
-            dialog.show();
+            Intent i = new Intent(service, SettingsActivity.class);
+            i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            service.startActivity(i);
         } catch (Exception ignored) {}
     }
+
+    @Override
+    public void openDownloads() {
+        DownloadsDialog.show(service);
+    }
+
+    @Override
+    public void newWindow() {
+        service.newWindow(Prefs.home(service));
+    }
+
+    // -------------------------------------------------------------- lists
+
+    private View itemRow(String title, String subtitle, int icon, final Runnable open, final Runnable remove) {
+        LinearLayout container = new LinearLayout(service);
+        container.setOrientation(LinearLayout.HORIZONTAL);
+        container.setGravity(Gravity.CENTER_VERTICAL);
+        View row = UiKit.listRow(service, icon, title, subtitle, open);
+        container.addView(row, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+        if (remove != null) {
+            container.addView(UiKit.iconButton(service, R.drawable.ic_close, 14,
+                    UiKit.col(service, R.color.text_dim), remove));
+        }
+        return container;
+    }
+
+    @Override
+    public void showHistory() {
+        final Sheet sheet = Sheet.open(service, 0.92f, 0.72f, Gravity.CENTER);
+        LinearLayout body = sheet.body();
+        body.addView(UiKit.sectionTitle(service, service.getString(R.string.menu_history)));
+        List<HistoryStore.Entry> items = HistoryStore.list(service);
+        if (items.isEmpty()) {
+            body.addView(UiKit.empty(service, service.getString(R.string.history_empty)));
+        } else {
+            for (final HistoryStore.Entry e : items) {
+                String title = e.title == null || e.title.isEmpty() ? e.url : e.title;
+                String host = Uri.parse(e.url).getHost();
+                body.addView(itemRow(title, host == null ? e.url : host, 0, () -> {
+                    sheet.dismiss();
+                    if (collapsed) toggleCollapsed();
+                    if (web != null) web.loadUrl(e.url);
+                }, null));
+            }
+        }
+        TextView clear = UiKit.button(service, service.getString(R.string.menu_clear_history), false);
+        LinearLayout.LayoutParams lp2 = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp2.setMargins(dp(8), dp(10), dp(8), 0);
+        clear.setOnClickListener(v -> {
+            sheet.dismiss();
+            clearHistory();
+        });
+        body.addView(clear, lp2);
+    }
+
+    @Override
+    public void clearHistory() {
+        HistoryStore.clear(service);
+        Toast.makeText(service, R.string.history_cleared, Toast.LENGTH_SHORT).show();
+    }
+
+    @Override
+    public void showWindows() {
+        final Sheet sheet = Sheet.open(service, 0.9f, 0.6f, Gravity.CENTER);
+        LinearLayout body = sheet.body();
+        body.addView(UiKit.sectionTitle(service, service.getString(R.string.open_windows)));
+        List<FloatingWindow> list = new ArrayList<>(service.windows);
+        if (list.isEmpty()) body.addView(UiKit.empty(service, service.getString(R.string.no_windows)));
+        for (final FloatingWindow w : list) {
+            body.addView(itemRow(w.currentTitle(), null, R.drawable.ic_windows, () -> {
+                sheet.dismiss();
+                w.bringToFront();
+            }, () -> {
+                sheet.dismiss();
+                w.destroy();
+                showWindows();
+            }));
+        }
+    }
+
+    @Override
+    public void showQuickLinks() {
+        final Sheet sheet = Sheet.open(service, 0.92f, 0.7f, Gravity.CENTER);
+        LinearLayout body = sheet.body();
+        body.addView(UiKit.sectionTitle(service, service.getString(R.string.quick_links)));
+
+        TextView add = UiKit.button(service, service.getString(R.string.add_current_page), true);
+        LinearLayout.LayoutParams addLp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        addLp.setMargins(dp(8), 0, dp(8), dp(8));
+        add.setOnClickListener(v -> {
+            final String url = currentUrl();
+            if (url == null || url.isEmpty()) return;
+            sheet.dismiss();
+            promptName(service.getString(R.string.link_name_hint), currentTitle(), name -> {
+                DataStore.addLink(service, name, url);
+                Toast.makeText(service, R.string.link_added, Toast.LENGTH_SHORT).show();
+                showQuickLinks();
+            });
+        });
+        body.addView(add, addLp);
+
+        List<DataStore.Item> items = DataStore.links(service);
+        if (items.isEmpty()) body.addView(UiKit.empty(service, service.getString(R.string.links_empty)));
+        for (final DataStore.Item it : items) {
+            String host = Uri.parse(it.url).getHost();
+            body.addView(itemRow(it.name, host == null ? it.url : host, R.drawable.ic_link, () -> {
+                sheet.dismiss();
+                if (collapsed) toggleCollapsed();
+                if (web != null) web.loadUrl(it.url);
+            }, () -> {
+                sheet.dismiss();
+                DataStore.removeLink(service, it.url);
+                Toast.makeText(service, R.string.removed_entry, Toast.LENGTH_SHORT).show();
+                showQuickLinks();
+            }));
+        }
+    }
+
+    @Override
+    public void showBookmarks() {
+        final Sheet sheet = Sheet.open(service, 0.92f, 0.7f, Gravity.CENTER);
+        LinearLayout body = sheet.body();
+        body.addView(UiKit.sectionTitle(service, service.getString(R.string.menu_bookmarks)));
+        List<DataStore.Item> items = DataStore.bookmarks(service);
+        if (items.isEmpty()) body.addView(UiKit.empty(service, service.getString(R.string.bookmarks_empty)));
+        for (final DataStore.Item it : items) {
+            String host = Uri.parse(it.url).getHost();
+            body.addView(itemRow(it.name, host == null ? it.url : host, R.drawable.ic_star_on, () -> {
+                sheet.dismiss();
+                if (collapsed) toggleCollapsed();
+                if (web != null) web.loadUrl(it.url);
+            }, () -> {
+                sheet.dismiss();
+                DataStore.removeBookmark(service, it.url);
+                Toast.makeText(service, R.string.removed_entry, Toast.LENGTH_SHORT).show();
+                showBookmarks();
+            }));
+        }
+    }
+
+    @Override
+    public void saveBookmark() {
+        String url = currentUrl();
+        if (url == null || url.isEmpty()) return;
+        boolean ok = DataStore.addBookmark(service, currentTitle(), url);
+        Toast.makeText(service, ok ? R.string.bookmark_saved : R.string.bookmark_exists,
+                Toast.LENGTH_SHORT).show();
+    }
+
+    private void promptName(String hint, String initial, final NameCallback cb) {
+        final Sheet sheet = Sheet.open(service, 0.9f, 0.5f, Gravity.CENTER);
+        LinearLayout body = sheet.body();
+        body.addView(UiKit.sectionTitle(service, hint));
+
+        final EditText input = UiKit.input(service, hint);
+        if (initial != null) input.setText(initial);
+        LinearLayout.LayoutParams ilp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        ilp.setMargins(dp(8), dp(4), dp(8), dp(10));
+        body.addView(input, ilp);
+
+        TextView save = UiKit.button(service, service.getString(R.string.save), true);
+        LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        slp.setMargins(dp(8), 0, dp(8), 0);
+        save.setOnClickListener(v -> {
+            String name = input.getText().toString().trim();
+            sheet.dismiss();
+            cb.onName(name);
+        });
+        body.addView(save, slp);
+        sheet.focusInput(input);
+    }
+
+    // ------------------------------------------------------------- paging
 
     private void navigate(String input) {
         if (input == null) return;
         String q = input.trim();
         if (q.isEmpty()) return;
-        web.loadUrl(toUrl(q));
+        if (web != null) web.loadUrl(toUrl(service, q));
     }
 
-    static String toUrl(String q) {
-        boolean looksLikeUrl = !q.contains(" ")
-                && (q.matches("^[a-zA-Z][a-zA-Z0-9+.-]*://.*") || q.matches("^[\\w-]+(\\.[\\w-]+)+.*"));
+    static String toUrl(Context c, String q) {
+        String t = q == null ? "" : q.trim();
+        if (t.isEmpty()) return Prefs.home(c);
+        boolean looksLikeUrl = !t.contains(" ")
+                && (t.matches("^[a-zA-Z][a-zA-Z0-9+.-]*://.*") || t.matches("^[\\w-]+(\\.[\\w-]+)+.*"));
         if (looksLikeUrl) {
-            return q.contains("://") ? q : "https://" + q;
+            return t.contains("://") ? t : "https://" + t;
         }
-        try {
-            return "https://www.google.com/search?q=" + URLEncoder.encode(q, "UTF-8");
-        } catch (Exception e) {
-            return "https://www.google.com/search?q=" + q;
-        }
+        return Prefs.searchUrl(c, t);
     }
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
@@ -563,6 +735,7 @@ public class FloatingWindow {
         s.setAllowContentAccess(true);
         s.setSafeBrowsingEnabled(true);
         s.setCacheMode(WebSettings.LOAD_DEFAULT);
+        s.setUserAgentString(tab.desktop ? Prefs.DESKTOP_UA : null);
 
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(w, true);
@@ -590,13 +763,19 @@ public class FloatingWindow {
             }
 
             @Override
-            public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
+            public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
                 if (!request.isForMainFrame() && request.getUrl() != null
                         && AdBlocker.isBlocked(request.getUrl().toString())) {
-                    return new android.webkit.WebResourceResponse("text/plain", "utf-8",
-                            new java.io.ByteArrayInputStream(new byte[0]));
+                    return new WebResourceResponse("text/plain", "utf-8",
+                            new ByteArrayInputStream(new byte[0]));
                 }
                 return super.shouldInterceptRequest(view, request);
+            }
+
+            @Override
+            public void onPageCommitVisible(WebView view, String url) {
+                super.onPageCommitVisible(view, url);
+                injectFix(view);
             }
 
             @Override
@@ -608,6 +787,7 @@ public class FloatingWindow {
                     if (url != null && !address.hasFocus()) address.setText(url);
                     if (t != null && !t.isEmpty()) titleView.setText(t);
                 }
+                injectFix(view);
                 refreshTabs();
                 HistoryStore.add(service, url, t);
             }
@@ -642,8 +822,6 @@ public class FloatingWindow {
             @Override
             public boolean onShowFileChooser(WebView webView, ValueCallback<Uri[]> callback,
                                              FileChooserParams params) {
-                // Only one chooser at a time: a second request is cancelled instead of replacing
-                // the first, so the result can never be delivered to the wrong page/tab.
                 if (FilePickerBridge.pending != null) {
                     callback.onReceiveValue(null);
                     return true;
@@ -670,7 +848,6 @@ public class FloatingWindow {
 
             @Override
             public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
-                // Pop-ups / target=_blank open as a new tab in this same window.
                 WebView.WebViewTransport transport = (WebView.WebViewTransport) resultMsg.obj;
                 if (customView == null && tabs.size() < MAX_TABS) {
                     Tab nt = openNewTab(null);
@@ -729,8 +906,8 @@ public class FloatingWindow {
 
             @Override
             public void onPermissionRequest(PermissionRequest request) {
-                final java.util.List<String> wanted = new java.util.ArrayList<>();
-                final java.util.List<String> needPerms = new java.util.ArrayList<>();
+                final List<String> wanted = new ArrayList<>();
+                final List<String> needPerms = new ArrayList<>();
                 for (String res : request.getResources()) {
                     if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(res)) {
                         wanted.add(res);
@@ -788,7 +965,6 @@ public class FloatingWindow {
                     Toast.makeText(service, R.string.download_unsupported, Toast.LENGTH_LONG).show();
                     return;
                 }
-                // Public Downloads dir needs WRITE_EXTERNAL_STORAGE before Android 10.
                 if (android.os.Build.VERSION.SDK_INT < 29
                         && service.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
                         != PackageManager.PERMISSION_GRANTED) {
@@ -817,8 +993,8 @@ public class FloatingWindow {
         customViewCallback = null;
     }
 
-    private void grantMedia(PermissionRequest request, java.util.List<String> wanted) {
-        java.util.List<String> grant = new java.util.ArrayList<>();
+    private void grantMedia(PermissionRequest request, List<String> wanted) {
+        List<String> grant = new ArrayList<>();
         for (String res : wanted) {
             if (PermissionRequest.RESOURCE_AUDIO_CAPTURE.equals(res)
                     && service.checkSelfPermission(android.Manifest.permission.RECORD_AUDIO)
@@ -858,7 +1034,6 @@ public class FloatingWindow {
         try {
             String name = DownloadNames.fileName(url, contentDisposition, mimeType);
             String type = DownloadNames.mimeFor(name, mimeType);
-            // Browsers send the page address as Referer on downloads; some hosts refuse without it.
             String page = activeTab != null ? activeTab.url : null;
             String referer = page != null && page.startsWith("http") ? page : "";
             Downloads.enqueue(service, url, userAgent, referer, name, type);
@@ -873,7 +1048,7 @@ public class FloatingWindow {
         try {
             if (customViewCallback != null) customViewCallback.onCustomViewHidden();
         } catch (Exception ignored) {}
-        for (Tab t : new java.util.ArrayList<>(tabs)) destroyTabWebView(t);
+        for (Tab t : new ArrayList<>(tabs)) destroyTabWebView(t);
         tabs.clear();
         try {
             if (root.isAttachedToWindow()) wm.removeView(root);
@@ -881,7 +1056,6 @@ public class FloatingWindow {
         service.unregister(this);
     }
 
-    /** Drag the whole window by its title bar. */
     private class DragTouchListener implements View.OnTouchListener {
         private int startX, startY;
         private float touchX, touchY;
@@ -907,7 +1081,6 @@ public class FloatingWindow {
         }
     }
 
-    /** Resize from the bottom-right grip. */
     private class ResizeTouchListener implements View.OnTouchListener {
         private int startW, startH;
         private float touchX, touchY;
@@ -937,7 +1110,6 @@ public class FloatingWindow {
         return Math.max(lo, Math.min(v, hi));
     }
 
-    /** JS dialogs from a Service-context WebView need an overlay-typed window or they crash. */
     private void showJsDialog(String message, String defOrMessage, final android.webkit.JsResult result,
                               final android.webkit.JsPromptResult promptResult) {
         try {
