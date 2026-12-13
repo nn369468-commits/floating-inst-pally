@@ -48,25 +48,27 @@ jobs:
         run: gradle assembleDebug --no-daemon --stacktrace
 
       - name: Copy APK to a friendly name
-        run: cp app/build/outputs/apk/debug/app-debug.apk floating-inst-pally-v1.1.0.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk floating-inst-pally-v1.2.0.apk
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: floating-inst-pally-v1.1.0
+          name: floating-inst-pally-v1.2.0
           path: app/build/outputs/apk/debug/app-debug.apk
 
       - name: Publish release
         if: success()
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.1.0
-          name: Floating Inst. v1.1.0
+          tag_name: v1.2.0
+          name: Floating Inst. v1.2.0
           body: |
-            Floating Inst. v1.1.0 — fast floating browser for Android.
+            Floating Inst. v1.2.0 - fast floating browser for Android, in a brand new design.
 
-            Window menu: back/forward/reload, copy link, translate page, desktop mode, ad-block, history, clear history, settings, downloads, new window, open windows, quick links, save bookmark, bookmarks, date & select fix.
+            New look: an indigo and coral palette with matching light and dark themes, a rounded window frame, a new title bar with soft circular window buttons, a pill address bar with the go button inside it, rounded tab chips, and a designed grouped menu with line icons. Settings, downloads, history, bookmarks, quick links and the open-window list were rebuilt in the same language.
 
-            Package com.pally.floatinginst · versionCode 2 · installs over 1.0.
-          files: floating-inst-pally-v1.1.0.apk
+            Every feature is unchanged: 8 windows, cascade, 10 tabs per window, minimize / maximize, drag and resize, shared cookies and session, window.open as a tab, focus handoff, file chooser, date and select fix, desktop mode, ad-block, translate, history, downloads with pause / resume / cancel / retry, quick links, bookmarks and settings.
+
+            Package com.pally.floatinginst - versionCode 3 - installs over 1.1.
+          files: floating-inst-pally-v1.2.0.apk
           make_latest: true

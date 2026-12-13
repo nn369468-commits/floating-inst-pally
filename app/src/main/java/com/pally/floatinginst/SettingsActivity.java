@@ -1,6 +1,7 @@
 package com.pally.floatinginst;
 
 import android.app.Activity;
+import android.content.res.ColorStateList;
 import android.os.Bundle;
 import android.view.Gravity;
 import android.view.View;
@@ -10,7 +11,6 @@ import android.webkit.WebStorage;
 import android.webkit.WebView;
 import android.webkit.WebViewDatabase;
 import android.widget.EditText;
-import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.Switch;
@@ -32,6 +32,8 @@ public class SettingsActivity extends Activity {
     }
 
     private View build() {
+        int pad = UiKit.dp(this, 14);
+
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         root.setBackgroundColor(getColor(R.color.bg));
@@ -39,19 +41,26 @@ public class SettingsActivity extends Activity {
         LinearLayout header = new LinearLayout(this);
         header.setOrientation(LinearLayout.HORIZONTAL);
         header.setGravity(Gravity.CENTER_VERTICAL);
-        int pad = UiKit.dp(this, 10);
-        header.setPadding(pad, UiKit.dp(this, 12), pad, UiKit.dp(this, 4));
+        header.setPadding(UiKit.dp(this, 8), UiKit.dp(this, 14), pad, UiKit.dp(this, 4));
 
         header.addView(UiKit.iconButton(this, R.drawable.ic_back, 20, getColor(R.color.text), this::finish));
 
+        LinearLayout titles = new LinearLayout(this);
+        titles.setOrientation(LinearLayout.VERTICAL);
         TextView title = UiKit.text(this, getString(R.string.settings_title), 18, getColor(R.color.text), true);
+        TextView sub = UiKit.text(this, getString(R.string.tagline), 11.5f, getColor(R.color.text_dim), false);
+        sub.setPadding(0, UiKit.dp(this, 2), 0, 0);
+        titles.addView(title);
+        titles.addView(sub);
         LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
         tp.setMarginStart(UiKit.dp(this, 8));
-        header.addView(title, tp);
+        header.addView(titles, tp);
         root.addView(header, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
 
         ScrollView scroll = new ScrollView(this);
+        scroll.setClipToPadding(false);
+        scroll.setVerticalScrollBarEnabled(false);
         LinearLayout content = new LinearLayout(this);
         content.setOrientation(LinearLayout.VERTICAL);
         content.setPadding(pad, 0, pad, UiKit.dp(this, 26));
@@ -69,19 +78,17 @@ public class SettingsActivity extends Activity {
     }
 
     private View sectionCard(View body, String title) {
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(UiKit.outline(this, getColor(R.color.card), 20, getColor(R.color.stroke), 1));
-        card.setPadding(UiKit.dp(this, 12), UiKit.dp(this, 12), UiKit.dp(this, 12), UiKit.dp(this, 12));
+        LinearLayout card = UiKit.card(this);
 
-        TextView t = UiKit.text(this, title, 12, getColor(R.color.text_dim), true);
-        t.setPadding(0, 0, 0, UiKit.dp(this, 8));
+        TextView t = UiKit.text(this, title, 11, getColor(R.color.text_dim), true);
+        t.setLetterSpacing(0.08f);
+        t.setPadding(0, 0, 0, UiKit.dp(this, 9));
         card.addView(t);
         card.addView(body);
 
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.setMargins(0, UiKit.dp(this, 10), 0, 0);
+        lp.setMargins(0, UiKit.dp(this, 12), 0, 0);
         card.setLayoutParams(lp);
         return card;
     }
@@ -128,7 +135,7 @@ public class SettingsActivity extends Activity {
         });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
-        lp.setMargins(0, UiKit.dp(this, 8), 0, 0);
+        lp.setMargins(0, UiKit.dp(this, 9), 0, 0);
         box.addView(save, lp);
         return box;
     }
@@ -158,13 +165,15 @@ public class SettingsActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setPadding(0, UiKit.dp(this, 8), 0, UiKit.dp(this, 8));
+        row.setPadding(0, UiKit.dp(this, 7), 0, UiKit.dp(this, 7));
 
         TextView t = UiKit.text(this, label, 13.5f, getColor(R.color.text), false);
         row.addView(t, new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
 
         Switch sw = new Switch(this);
         sw.setChecked(value);
+        sw.setThumbTintList(ColorStateList.valueOf(getColor(R.color.accent)));
+        sw.setTrackTintList(ColorStateList.valueOf(getColor(R.color.accent_soft)));
         sw.setOnCheckedChangeListener((button, checked) -> onChange.accept(checked));
         row.addView(sw);
         return row;
@@ -214,7 +223,7 @@ public class SettingsActivity extends Activity {
     }
 
     private View buildAbout() {
-        String version = "1.1.0";
+        String version = "1.2.0";
         try {
             version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
         } catch (Exception ignored) {}
@@ -223,13 +232,19 @@ public class SettingsActivity extends Activity {
         box.setOrientation(LinearLayout.VERTICAL);
         box.setPadding(UiKit.dp(this, 6), UiKit.dp(this, 18), UiKit.dp(this, 6), 0);
 
-        TextView t = UiKit.text(this, getString(R.string.settings_about), 12, getColor(R.color.text_dim), true);
+        TextView t = UiKit.text(this, getString(R.string.settings_about), 11, getColor(R.color.text_dim), true);
+        t.setLetterSpacing(0.08f);
         box.addView(t);
 
         TextView v = UiKit.text(this, getString(R.string.about_version, version, getPackageName()),
                 12.5f, getColor(R.color.text_dim), false);
         v.setPadding(0, UiKit.dp(this, 6), 0, 0);
         box.addView(v);
+
+        TextView design = UiKit.text(this, getString(R.string.design_by), 11.5f,
+                getColor(R.color.text_dim), false);
+        design.setPadding(0, UiKit.dp(this, 8), 0, 0);
+        box.addView(design);
         return box;
     }
 }
