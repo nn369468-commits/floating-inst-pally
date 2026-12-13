@@ -1,6 +1,5 @@
 package com.pally.floatinginst;
 
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
@@ -9,49 +8,43 @@ import android.os.Looper;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.WindowManager;
 import android.widget.LinearLayout;
 import android.widget.ProgressBar;
-import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
 import java.util.List;
 import java.util.Locale;
 
-/** Vertical downloads list shown as an overlay dialog. Refreshes once a second while open. */
+/** The downloads screen: one card per transfer, refreshed once a second while open. */
 final class DownloadsDialog {
     private final Context ctx;
     private final LinearLayout list;
     private final Handler h = new Handler(Looper.getMainLooper());
-    private AlertDialog dialog;
+    private Sheet sheet;
     private boolean open;
 
     private DownloadsDialog(Context ctx) {
         this.ctx = ctx;
         list = new LinearLayout(ctx);
         list.setOrientation(LinearLayout.VERTICAL);
-        int p = dp(12);
-        list.setPadding(p, p, p, p);
     }
 
     static void show(Context ctx) {
-        try { new DownloadsDialog(ctx).open(); } catch (Exception ignored) {}
+        try {
+            DownloadsDialog d = new DownloadsDialog(ctx);
+            d.open();
+        } catch (Exception ignored) {}
     }
 
     private void open() {
-        ScrollView sv = new ScrollView(ctx);
-        sv.addView(list, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-        dialog = new AlertDialog.Builder(ctx)
-                .setTitle(R.string.menu_downloads)
-                .setView(sv)
-                .setPositiveButton(R.string.close, null)
-                .create();
-        if (dialog.getWindow() != null) dialog.getWindow().setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY);
-        dialog.setOnDismissListener(d -> open = false);
+        sheet = Sheet.open(ctx, 0.94f, 0.84f, Gravity.CENTER);
+        LinearLayout body = sheet.body();
+        body.addView(UiKit.sectionTitle(ctx, ctx.getString(R.string.menu_downloads)));
+        body.addView(list);
+        sheet.setOnDismiss(() -> open = false);
         open = true;
         refresh();
-        dialog.show();
         h.postDelayed(tick, 1000);
     }
 
@@ -74,7 +67,7 @@ final class DownloadsDialog {
         return String.format(Locale.US, "%.2f GB", m / 1024.0);
     }
 
-    /** Keeps numbers and English file text from reordering inside Arabic sentences. */
+    /** Keeps numbers and Latin file text from reordering inside Arabic sentences. */
     private static String iso(String t) {
         return android.text.BidiFormatter.getInstance(true).unicodeWrap(t);
     }
@@ -97,18 +90,6 @@ final class DownloadsDialog {
         }
     }
 
-    private TextView icon(String glyph, String desc, View.OnClickListener l) {
-        TextView t = new TextView(ctx);
-        t.setText(glyph);
-        t.setTextSize(18);
-        t.setGravity(Gravity.CENTER);
-        t.setContentDescription(desc);
-        t.setMinWidth(dp(40));
-        t.setMinHeight(dp(40));
-        t.setOnClickListener(l);
-        return t;
-    }
-
     /** The list view with the given rows (used by the preview render; no live data). */
     static View previewList(Context ctx, List<DownloadItem> rows) {
         DownloadsDialog d = new DownloadsDialog(ctx);
@@ -121,80 +102,114 @@ final class DownloadsDialog {
     private void fill(List<DownloadItem> items) {
         list.removeAllViews();
         if (items.isEmpty()) {
-            TextView t = new TextView(ctx);
-            t.setText(R.string.dl_empty);
-            list.addView(t);
+            list.addView(UiKit.empty(ctx, ctx.getString(R.string.dl_empty)));
             return;
         }
         for (DownloadItem d : items) list.addView(row(d));
     }
 
     private View row(DownloadItem d) {
-        LinearLayout row = new LinearLayout(ctx);
-        row.setOrientation(LinearLayout.VERTICAL);
-        row.setPadding(0, dp(6), 0, dp(10));
+        LinearLayout card = new LinearLayout(ctx);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(UiKit.outline(ctx, ctx.getColor(R.color.card2), 16, ctx.getColor(R.color.stroke), 1));
+        card.setPadding(dp(12), dp(11), dp(12), dp(9));
 
-        TextView name = new TextView(ctx);
-        name.setText(iso(d.name));
-        name.setTextSize(15);
+        LinearLayout top = new LinearLayout(ctx);
+        top.setOrientation(LinearLayout.HORIZONTAL);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        top.addView(UiKit.iconChip(ctx, R.drawable.ic_download, ctx.getColor(R.color.accent), 30, 16, true));
+
+        TextView name = UiKit.text(ctx, iso(d.name), 12.5f, ctx.getColor(R.color.text), true);
         name.setSingleLine(true);
         name.setEllipsize(android.text.TextUtils.TruncateAt.MIDDLE);
-        row.addView(name);
+        LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        np.setMarginStart(dp(10));
+        top.addView(name, np);
+        card.addView(top);
 
         if (!DownloadItem.DONE.equals(d.state) && !DownloadItem.CANCELLED.equals(d.state)) {
             ProgressBar pb = new ProgressBar(ctx, null, android.R.attr.progressBarStyleHorizontal);
             pb.setMax(1000);
             if (d.total > 0) pb.setProgress((int) (d.done * 1000 / d.total));
             else pb.setIndeterminate(d.active());
-            row.addView(pb, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(8)));
+            pb.setProgressTintList(android.content.res.ColorStateList.valueOf(ctx.getColor(R.color.accent)));
+            pb.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(ctx.getColor(R.color.stroke)));
+            LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, dp(4));
+            pp.setMargins(0, dp(9), 0, dp(4));
+            card.addView(pb, pp);
         }
 
-        TextView st = new TextView(ctx);
-        st.setText(status(d));
-        st.setTextSize(12);
-        row.addView(st);
-        LinearLayout line = new LinearLayout(ctx);
-        line.setOrientation(LinearLayout.HORIZONTAL);
-        line.setGravity(Gravity.CENTER_VERTICAL | Gravity.END);
+        LinearLayout bottom = new LinearLayout(ctx);
+        bottom.setOrientation(LinearLayout.HORIZONTAL);
+        bottom.setGravity(Gravity.CENTER_VERTICAL);
+
+        TextView st = UiKit.text(ctx, status(d), 11.5f, ctx.getColor(R.color.text_dim), false);
+        st.setSingleLine(true);
+        st.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        sp.setMarginStart(dp(2));
+        bottom.addView(st, sp);
 
         final long id = d.id;
         switch (d.state) {
             case DownloadItem.QUEUED:
             case DownloadItem.RUNNING:
-                line.addView(icon("\u23F8", ctx.getString(R.string.dl_pause), v -> Downloads.pause(ctx, id)));
-                line.addView(icon("\u2715", ctx.getString(R.string.dl_cancel), v -> Downloads.cancel(ctx, id)));
+                bottom.addView(UiKit.iconButton(ctx, R.drawable.ic_pause, 15,
+                        ctx.getColor(R.color.text), () -> Downloads.pause(ctx, id)));
+                bottom.addView(UiKit.iconButton(ctx, R.drawable.ic_close, 15,
+                        ctx.getColor(R.color.danger), () -> Downloads.cancel(ctx, id)));
                 break;
             case DownloadItem.PAUSED:
-                line.addView(icon("\u25B6", ctx.getString(R.string.dl_resume), v -> Downloads.resume(ctx, id)));
-                line.addView(icon("\u2715", ctx.getString(R.string.dl_cancel), v -> Downloads.cancel(ctx, id)));
+                bottom.addView(UiKit.iconButton(ctx, R.drawable.ic_play, 15,
+                        ctx.getColor(R.color.accent), () -> Downloads.resume(ctx, id)));
+                bottom.addView(UiKit.iconButton(ctx, R.drawable.ic_close, 15,
+                        ctx.getColor(R.color.danger), () -> Downloads.cancel(ctx, id)));
                 break;
-            case DownloadItem.CHOICE: {
-                TextView b = icon(ctx.getString(R.string.dl_restart_zero), ctx.getString(R.string.dl_restart_zero),
-                        v -> Downloads.restart(ctx, id));
-                b.setTextSize(13);
-                line.addView(b);
-                line.addView(icon("\u2715", ctx.getString(R.string.dl_cancel), v -> Downloads.cancel(ctx, id)));
+            case DownloadItem.CHOICE:
+                bottom.addView(actionText(ctx.getString(R.string.dl_restart_zero), () -> Downloads.restart(ctx, id)));
+                bottom.addView(UiKit.iconButton(ctx, R.drawable.ic_close, 15,
+                        ctx.getColor(R.color.danger), () -> Downloads.cancel(ctx, id)));
                 break;
-            }
             case DownloadItem.FAILED:
                 if (d.done > 0 && !d.validator.isEmpty()) {
-                    line.addView(icon("\u25B6", ctx.getString(R.string.dl_resume), v -> Downloads.resume(ctx, id)));
+                    bottom.addView(UiKit.iconButton(ctx, R.drawable.ic_play, 15,
+                            ctx.getColor(R.color.accent), () -> Downloads.resume(ctx, id)));
                 }
-                line.addView(icon("\u27F3", ctx.getString(R.string.dl_retry), v -> Downloads.restart(ctx, id)));
-                line.addView(icon("\u2715", ctx.getString(R.string.dl_cancel), v -> Downloads.cancel(ctx, id)));
+                bottom.addView(UiKit.iconButton(ctx, R.drawable.ic_reload, 15,
+                        ctx.getColor(R.color.text), () -> Downloads.restart(ctx, id)));
+                bottom.addView(UiKit.iconButton(ctx, R.drawable.ic_close, 15,
+                        ctx.getColor(R.color.danger), () -> Downloads.cancel(ctx, id)));
                 break;
             case DownloadItem.CANCELLED:
-                line.addView(icon("\u27F3", ctx.getString(R.string.dl_retry), v -> Downloads.restart(ctx, id)));
-                line.addView(icon("\uD83D\uDDD1", ctx.getString(R.string.dl_remove), v -> Downloads.remove(ctx, id)));
+                bottom.addView(UiKit.iconButton(ctx, R.drawable.ic_reload, 15,
+                        ctx.getColor(R.color.text), () -> Downloads.restart(ctx, id)));
+                bottom.addView(UiKit.iconButton(ctx, R.drawable.ic_erase, 15,
+                        ctx.getColor(R.color.text_dim), () -> Downloads.remove(ctx, id)));
                 break;
             case DownloadItem.DONE:
-                line.addView(icon("\uD83D\uDCC2", ctx.getString(R.string.dl_open), v -> openFile(d)));
-                line.addView(icon("\uD83D\uDDD1", ctx.getString(R.string.dl_remove), v -> Downloads.remove(ctx, id)));
+                bottom.addView(UiKit.iconButton(ctx, R.drawable.ic_folder, 15,
+                        ctx.getColor(R.color.text), () -> openFile(d)));
+                bottom.addView(UiKit.iconButton(ctx, R.drawable.ic_erase, 15,
+                        ctx.getColor(R.color.text_dim), () -> Downloads.remove(ctx, id)));
                 break;
             default: break;
         }
-        row.addView(line);
-        return row;
+        card.addView(bottom);
+
+        LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        clp.bottomMargin = dp(8);
+        card.setLayoutParams(clp);
+        return card;
+    }
+
+    private TextView actionText(String label, final Runnable click) {
+        TextView t = UiKit.pill(ctx, label, false);
+        t.setTextSize(11);
+        t.setPadding(dp(10), dp(6), dp(10), dp(6));
+        t.setOnClickListener(v -> click.run());
+        return t;
     }
 
     private void openFile(DownloadItem d) {

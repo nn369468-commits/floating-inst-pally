@@ -4,10 +4,11 @@ import android.content.Context;
 import android.net.Uri;
 import android.view.Gravity;
 import android.view.View;
+import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
 
-/** Builds the tab chips shown under the address bar. Pure view code so it can be rendered in tests. */
+/** Builds the rounded tab chips shown above the navigation row. */
 final class TabStrip {
     interface Listener {
         void onSelect(int index);
@@ -16,7 +17,7 @@ final class TabStrip {
 
     private TabStrip() {}
 
-    /** Chip label: page title, else host, else "new tab". */
+    /** Chip label: page title, else host, else "new page". */
     static String label(Context ctx, String title, String url) {
         if (title != null && !title.isEmpty()) return title;
         if (url != null && !url.isEmpty()) {
@@ -34,40 +35,48 @@ final class TabStrip {
         for (int i = 0; i < labels.length; i++) {
             final int idx = i;
             boolean on = i == active;
+
             LinearLayout chip = new LinearLayout(ctx);
             chip.setOrientation(LinearLayout.HORIZONTAL);
             chip.setGravity(Gravity.CENTER_VERTICAL);
-            chip.setBackgroundResource(on ? R.drawable.bg_tab_active : R.drawable.bg_tab);
+            chip.setBackgroundResource(on ? R.drawable.bg_chip_on : R.drawable.bg_chip);
+
             LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT, (int) (30 * density));
-            clp.setMarginEnd((int) (4 * density));
+            clp.setMarginEnd((int) (5 * density));
             chip.setLayoutParams(clp);
+            chip.setPadding((int) (11 * density), 0, (int) (5 * density), 0);
 
             TextView label = new TextView(ctx);
             label.setText(labels[i]);
             label.setSingleLine(true);
             label.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            label.setMaxWidth((int) (120 * density));
-            label.setTextSize(12);
-            label.setTextColor(ctx.getResources().getColor(on ? R.color.text : R.color.text_dim));
+            label.setMaxWidth((int) (118 * density));
+            label.setTextSize(11.5f);
+            label.setTextColor(ctx.getColor(on ? R.color.on_accent : R.color.text_dim));
             chip.addView(label);
 
             if (labels.length > 1) {
-                chip.setPadding((int) (10 * density), 0, (int) (4 * density), 0);
-                TextView x = new TextView(ctx);
-                x.setText("\u2715");
-                x.setTextSize(12);
-                x.setGravity(Gravity.CENTER);
-                x.setTextColor(ctx.getResources().getColor(R.color.text_dim));
-                x.setLayoutParams(new LinearLayout.LayoutParams(
-                        (int) (26 * density), LinearLayout.LayoutParams.MATCH_PARENT));
-                x.setContentDescription("close tab");
-                if (l != null) x.setOnClickListener(v -> l.onClose(idx));
-                chip.addView(x);
-            } else {
-                chip.setPadding((int) (10 * density), 0, (int) (10 * density), 0);
+                ImageView x = new ImageView(ctx);
+                x.setImageResource(R.drawable.ic_close);
+                x.setColorFilter(ctx.getColor(on ? R.color.on_accent : R.color.text_dim));
+                x.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                int box = (int) (18 * density);
+                LinearLayout.LayoutParams xlp = new LinearLayout.LayoutParams(box, box);
+                xlp.setMarginStart((int) (6 * density));
+                x.setPadding((int) (3 * density), (int) (3 * density), (int) (3 * density), (int) (3 * density));
+                x.setContentDescription(ctx.getString(R.string.tab_close));
+                if (l != null) {
+                    final int ci = idx;
+                    x.setOnClickListener(v -> l.onClose(ci));
+                }
+                chip.addView(x, xlp);
             }
-            if (l != null) chip.setOnClickListener(v -> l.onSelect(idx));
+
+            if (l != null) {
+                final int si = idx;
+                chip.setOnClickListener(v -> l.onSelect(si));
+            }
             strip.addView(chip);
             if (on) activeChip = chip;
         }

@@ -4,6 +4,7 @@ import android.app.Dialog;
 import android.content.Context;
 import android.graphics.Color;
 import android.graphics.drawable.ColorDrawable;
+import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.Window;
@@ -13,12 +14,13 @@ import android.widget.FrameLayout;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 
-/** A floating card used for the window menu and every list dialog, in the app's own design. */
+/** A floating rounded card that hosts the window menu and every list screen. */
 final class Sheet {
 
     private final Context context;
     private final Dialog dialog;
     private final LinearLayout body;
+    private Runnable onDismiss;
 
     private Sheet(Context c, Dialog d, LinearLayout body) {
         this.context = c;
@@ -37,20 +39,28 @@ final class Sheet {
 
         FrameLayout root = new FrameLayout(c);
         root.setBackgroundColor(c.getColor(R.color.scrim));
-        root.setLayoutDirection(View.LAYOUT_DIRECTION_RTL);
 
         LinearLayout card = new LinearLayout(c);
         card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(UiKit.outline(c, c.getColor(R.color.card), 22, c.getColor(R.color.stroke), 1));
-        int pad = UiKit.dp(c, 6);
-        card.setPadding(pad, pad, pad, pad);
+        card.setBackground(UiKit.outline(c, c.getColor(R.color.card), 26, c.getColor(R.color.stroke), 1));
+        int pad = UiKit.dp(c, 8);
+        card.setPadding(pad, UiKit.dp(c, 8), pad, pad);
         card.setClickable(true);
-        card.setElevation(UiKit.dp(c, 8));
+        card.setElevation(UiKit.dp(c, 10));
+
+        View grab = new View(c);
+        grab.setBackground(UiKit.round(c, c.getColor(R.color.stroke), 2));
+        LinearLayout.LayoutParams glp = new LinearLayout.LayoutParams(UiKit.dp(c, 34), UiKit.dp(c, 4));
+        glp.gravity = Gravity.CENTER_HORIZONTAL;
+        glp.bottomMargin = UiKit.dp(c, 6);
+        card.addView(grab, glp);
 
         ScrollView scroll = new ScrollView(c);
         scroll.setVerticalScrollBarEnabled(false);
+        scroll.setClipToPadding(false);
         LinearLayout body = new LinearLayout(c);
         body.setOrientation(LinearLayout.VERTICAL);
+        body.setPadding(UiKit.dp(c, 2), 0, UiKit.dp(c, 2), UiKit.dp(c, 4));
         scroll.addView(body);
         card.addView(scroll, new LinearLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f));
@@ -60,7 +70,7 @@ final class Sheet {
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
                 (int) (screenW * widthFraction), (int) (screenH * heightFraction), gravity);
         int margin = UiKit.dp(c, 10);
-        lp.setMargins(margin, margin, margin, margin);
+        lp.setMargins(margin, UiKit.dp(c, 34), margin, margin);
         root.addView(card, lp);
 
         root.setOnClickListener(v -> dialog.dismiss());
@@ -75,6 +85,21 @@ final class Sheet {
 
     LinearLayout body() {
         return body;
+    }
+
+    boolean isOpen() {
+        try {
+            return dialog.isShowing();
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    void setOnDismiss(Runnable action) {
+        onDismiss = action;
+        dialog.setOnDismissListener(d -> {
+            if (onDismiss != null) onDismiss.run();
+        });
     }
 
     void dismiss() {
