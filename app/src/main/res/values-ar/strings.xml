@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Floating Inst.</string>
+    <string name="hint_address">ابحث أو اكتب رابط</string>
+    <string name="open_float">افتح في نافذة عائمة</string>
+    <string name="grant_overlay">السماح بالنوافذ العائمة</string>
+    <string name="overlay_needed">لازم تسمح بالعرض فوق التطبيقات التانية عشان النوافذ العائمة تشتغل</string>
+    <string name="new_tab">تبويب جديد</string>
+    <string name="tab_limit">وصلت للحد الأقصى من التبويبات</string>
+    <string name="limit_windows">الحد الأقصى ٨ نوافذ عائمة</string>
+    <string name="menu_downloads">التنزيلات</string>
+    <string name="menu_full">افتح في التطبيق</string>
+    <string name="desktop_on">وضع الكمبيوتر</string>
+    <string name="desktop_off">وضع الموبايل</string>
+    <string name="close_window">إغلاق النافذة</string>
+    <string name="close_all">إغلاق الكل</string>
+    <string name="download_started">بدأ التنزيل</string>
+    <string name="download_failed">التنزيل فشل</string>
+    <string name="downloading">جارٍ التنزيل</string>
+    <string name="notif_channel">النوافذ العائمة</string>
+    <string name="notif_title">Floating Inst. شغّال</string>
+    <string name="notif_text">اضغط لفتح المتصفح</string>
+    <string name="choose_file">اختر ملف</string>
+    <string name="error_page">الصفحة مش راضية تفتح</string>
+    <string name="retry">إعادة المحاولة</string>
+    <string name="pause">إيقاف مؤقت</string>
+    <string name="resume">استكمال</string>
+    <string name="cancel">إلغاء</string>
+    <string name="dl_queued">في الانتظار</string>
+    <string name="dl_running">جارٍ التنزيل</string>
+    <string name="dl_paused">متوقف مؤقتًا</string>
+    <string name="dl_done">اتحفظ في تنزيلات التطبيق</string>
+    <string name="dl_failed">فشل</string>
+    <string name="dl_cancelled">ملغي</string>
+    <string name="empty_downloads">مفيش تنزيلات لسه</string>
+    <string name="back">رجوع</string>
+    <string name="forward">تقدّم</string>
+</resources>

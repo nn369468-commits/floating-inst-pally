@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Floating Inst.</string>
+    <string name="hint_address">Search or type a URL</string>
+    <string name="open_float">Open as floating window</string>
+    <string name="grant_overlay">Allow floating windows</string>
+    <string name="overlay_needed">Allow display over other apps to use floating windows</string>
+    <string name="new_tab">New tab</string>
+    <string name="tab_limit">Tab limit reached</string>
+    <string name="limit_windows">Up to 8 floating windows</string>
+    <string name="menu_downloads">Downloads</string>
+    <string name="menu_full">Open in app</string>
+    <string name="desktop_on">Desktop site</string>
+    <string name="desktop_off">Mobile site</string>
+    <string name="close_window">Close window</string>
+    <string name="close_all">Close all</string>
+    <string name="download_started">Download started</string>
+    <string name="download_failed">Download failed</string>
+    <string name="downloading">Downloading</string>
+    <string name="notif_channel">Floating windows</string>
+    <string name="notif_title">Floating Inst. is running</string>
+    <string name="notif_text">Tap to open the browser</string>
+    <string name="choose_file">Choose file</string>
+    <string name="error_page">Couldn\'t load this page</string>
+    <string name="retry">Retry</string>
+    <string name="pause">Pause</string>
+    <string name="resume">Resume</string>
+    <string name="cancel">Cancel</string>
+    <string name="dl_queued">Queued</string>
+    <string name="dl_running">Downloading</string>
+    <string name="dl_paused">Paused</string>
+    <string name="dl_done">Saved to app downloads</string>
+    <string name="dl_failed">Failed</string>
+    <string name="dl_cancelled">Cancelled</string>
+    <string name="empty_downloads">No downloads yet</string>
+    <string name="back">Back</string>
+    <string name="forward">Forward</string>
+</resources>
