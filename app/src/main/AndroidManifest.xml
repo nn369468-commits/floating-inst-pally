@@ -19,7 +19,7 @@
 
         <activity
             android:name=".MainActivity"
-            android:configChanges="orientation|screenSize|keyboardHidden"
+            android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
             android:exported="true"
             android:launchMode="singleTask">
             <intent-filter>
@@ -42,8 +42,15 @@
 
         <activity
             android:name=".DownloadsActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
             android:exported="false"
             android:label="@string/menu_downloads" />
+
+        <activity
+            android:name=".SettingsActivity"
+            android:configChanges="orientation|screenSize|keyboardHidden|uiMode"
+            android:exported="false"
+            android:label="@string/settings_title" />
 
         <activity
             android:name=".FilePickerActivity"

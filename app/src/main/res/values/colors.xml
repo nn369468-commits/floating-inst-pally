@@ -1,9 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="bg">#FF15181E</color>
-    <color name="bar">#FF1F2430</color>
-    <color name="chip">#FF2A3040</color>
-    <color name="accent">#FF1B6EF3</color>
-    <color name="text">#FFEDEFF3</color>
-    <color name="muted">#FF9AA3B2</color>
+    <color name="bg">#FFF5F6F8</color>
+    <color name="bar">#FFFFFFFF</color>
+    <color name="chip">#FFEDF0F5</color>
+    <color name="card">#FFFFFFFF</color>
+    <color name="accent">#FF2563EB</color>
+    <color name="text">#FF0F172A</color>
+    <color name="muted">#FF64748B</color>
+    <color name="stroke">#FFE2E8F0</color>
+    <color name="danger">#FFDC2626</color>
+    <color name="onAccent">#FFFFFFFF</color>
 </resources>
