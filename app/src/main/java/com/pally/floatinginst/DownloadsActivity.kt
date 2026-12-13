@@ -87,7 +87,7 @@ class DownloadsActivity : Activity() {
         name.maxLines = 2
         box.addView(name)
 
-        val failed = item.state == DownloadManager.STATE_FAILED || item.state == Downloads.STATE_CANCELLED
+        val failed = item.state == DownloadManager.STATUS_FAILED || item.state == Downloads.STATE_CANCELLED
 
         val status = TextView(this)
         status.text = statusText(item)
@@ -109,7 +109,7 @@ class DownloadsActivity : Activity() {
         buttonsParams.topMargin = Ui.dp(this, 6)
         box.addView(buttons, buttonsParams)
 
-        if (item.state == DownloadManager.STATE_RUNNING || item.state == DownloadManager.STATE_PENDING) {
+        if (item.state == DownloadManager.STATUS_RUNNING || item.state == DownloadManager.STATUS_PENDING) {
             addButton(buttons, getString(R.string.pause)) {
                 Downloads.pause(this, item)
                 render()
@@ -118,7 +118,7 @@ class DownloadsActivity : Activity() {
                 Downloads.cancel(this, item)
                 render()
             }
-        } else if (item.state == DownloadManager.STATE_PAUSED) {
+        } else if (item.state == DownloadManager.STATUS_PAUSED) {
             addButton(buttons, getString(R.string.resume)) {
                 Downloads.resume(this, item)
                 render()
@@ -149,11 +149,11 @@ class DownloadsActivity : Activity() {
 
     private fun statusText(item: Downloads.Item): String {
         return when (item.state) {
-            DownloadManager.STATE_PENDING -> getString(R.string.dl_queued)
-            DownloadManager.STATE_RUNNING -> getString(R.string.dl_running) + " " + item.progress + "%"
-            DownloadManager.STATE_PAUSED -> getString(R.string.dl_paused) + " " + item.progress + "%"
-            DownloadManager.STATE_SUCCESSFUL -> getString(R.string.dl_done)
-            DownloadManager.STATE_FAILED -> getString(R.string.dl_failed) + " (" + item.reason + ")"
+            DownloadManager.STATUS_PENDING -> getString(R.string.dl_queued)
+            DownloadManager.STATUS_RUNNING -> getString(R.string.dl_running) + " " + item.progress + "%"
+            DownloadManager.STATUS_PAUSED -> getString(R.string.dl_paused) + " " + item.progress + "%"
+            DownloadManager.STATUS_SUCCESSFUL -> getString(R.string.dl_done)
+            DownloadManager.STATUS_FAILED -> getString(R.string.dl_failed) + " (" + item.reason + ")"
             Downloads.STATE_CANCELLED -> getString(R.string.dl_cancelled)
             else -> getString(R.string.dl_queued)
         }

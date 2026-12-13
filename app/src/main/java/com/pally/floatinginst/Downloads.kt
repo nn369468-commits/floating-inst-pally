@@ -15,7 +15,7 @@ object Downloads {
         var url: String = ""
         var userAgent: String? = null
         var mime: String? = null
-        var state: Int = DownloadManager.STATE_PENDING
+        var state: Int = DownloadManager.STATUS_PENDING
         var progress: Int = 0
         var reason: Int = 0
         var detached: Boolean = false
@@ -35,7 +35,7 @@ object Downloads {
         item.url = url
         item.userAgent = userAgent
         item.mime = mime
-        item.state = DownloadManager.STATE_PENDING
+        item.state = DownloadManager.STATUS_PENDING
         items.add(0, item)
         return item
     }
@@ -95,7 +95,7 @@ object Downloads {
 
     fun pause(ctx: Context, item: Item) {
         removeFromManager(ctx, item)
-        item.state = DownloadManager.STATE_PAUSED
+        item.state = DownloadManager.STATUS_PAUSED
     }
 
     fun cancel(ctx: Context, item: Item) {
@@ -108,7 +108,7 @@ object Downloads {
         if (id > 0L) {
             item.id = id
             item.detached = false
-            item.state = DownloadManager.STATE_PENDING
+            item.state = DownloadManager.STATUS_PENDING
             item.progress = 0
             item.reason = 0
         }
