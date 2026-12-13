@@ -1,0 +1,89 @@
+name: Port base v1.3.0
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  port:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Fetch base sources and port them
+        run: |
+          set -euo pipefail
+          curl -sSL "https://codeload.github.com/nn369468-commits/floating-inst/tar.gz/refs/tags/v1.3.0" -o base.tgz
+          mkdir -p base && tar xzf base.tgz -C base --strip-components=1
+          echo "--- base java files ---"
+          ls base/app/src/main/java/com/flottest/com
+          rm -rf app/src/main/java app/src/main/res app/src/test
+          mkdir -p app/src/main/java/com/pally/floatinginst
+          cp base/app/src/main/java/com/flottest/com/*.java app/src/main/java/com/pally/floatinginst/
+          sed -i 's/package com\.flottest\.com;/package com.pally.floatinginst;/' app/src/main/java/com/pally/floatinginst/*.java
+          sed -i 's/com\.flottest\.com/com.pally.floatinginst/g' app/src/main/java/com/pally/floatinginst/*.java
+          cp -r base/app/src/main/res app/src/main/res
+          cp base/app/src/main/AndroidManifest.xml app/src/main/AndroidManifest.xml
+          echo "--- leftover old package refs ---"
+          grep -rn "flottest" app/src/main || echo none
+          echo "--- res tree ---"
+          find app/src/main/res -maxdepth 1 -type d
+
+      - name: Write gradle config
+        run: |
+          set -euo pipefail
+          cat > app/build.gradle.kts <<'EOF'
+          plugins {
+              id("com.android.application")
+          }
+
+          android {
+              namespace = "com.pally.floatinginst"
+              compileSdk = 34
+
+              defaultConfig {
+                  applicationId = "com.pally.floatinginst"
+                  minSdk = 26
+                  targetSdk = 34
+                  versionCode = 2
+                  versionName = "1.1.0"
+              }
+
+              buildTypes {
+                  release {
+                      isMinifyEnabled = false
+                      isShrinkResources = false
+                  }
+              }
+
+              compileOptions {
+                  sourceCompatibility = JavaVersion.VERSION_17
+                  targetCompatibility = JavaVersion.VERSION_17
+              }
+          }
+          EOF
+          cat app/build.gradle.kts
+
+      - name: Commit ported sources
+        run: |
+          git config user.name "floating-inst-bot"
+          git config user.email "floating-inst-bot@users.noreply.github.com"
+          git add -A
+          git commit -m "Port Floating Inst. v1.3.0 sources into com.pally.floatinginst" || echo "nothing to commit"
+          git push
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Build debug APK
+        run: gradle assembleDebug --no-daemon --stacktrace
