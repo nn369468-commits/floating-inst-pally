@@ -17,7 +17,6 @@ public class FloatingService extends Service {
     public static final String ACTION_NEW = "com.pally.floatinginst.NEW_WINDOW";
     public static final String ACTION_CLOSE_ALL = "com.pally.floatinginst.CLOSE_ALL";
     public static final String EXTRA_URL = "url";
-    public static final String HOME_URL = "https://www.google.com";
 
     private static final int NOTIF_ID = 100;
     private static final String CHANNEL = "windows";
@@ -31,6 +30,7 @@ public class FloatingService extends Service {
     public void onCreate() {
         super.onCreate();
         instance = this;
+        Prefs.init(this);
         NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
         if (nm != null && nm.getNotificationChannel(CHANNEL) == null) {
             NotificationChannel ch = new NotificationChannel(CHANNEL, getString(R.string.app_name),
@@ -50,17 +50,16 @@ public class FloatingService extends Service {
         }
         String url = intent != null ? intent.getStringExtra(EXTRA_URL) : null;
         newWindow(url);
-        // A sticky restart would call us with a null intent and open an uninvited window.
         return START_NOT_STICKY;
     }
 
-    /** Opens a new floating window; loads the home page when url is null. */
+    /** Opens a new floating window; loads the start page when url is null. */
     public FloatingWindow newWindow(String url) {
         if (windows.size() >= MAX_WINDOWS) {
             android.widget.Toast.makeText(this, R.string.max_windows, android.widget.Toast.LENGTH_LONG).show();
             return null;
         }
-        FloatingWindow w = new FloatingWindow(this, url == null ? HOME_URL : url, true);
+        FloatingWindow w = new FloatingWindow(this, url == null ? Prefs.home(this) : url, true);
         windows.add(w);
         w.show();
         return w;
