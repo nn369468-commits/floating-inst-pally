@@ -32,9 +32,9 @@
     <string name="geo_prompt">الموقع ده عايز يعرف مكانك. هتسمح؟</string>
     <string name="max_windows">وصلت للحد الأقصى (٨ نوافذ). اقفل نافذة قبل ما تفتح جديدة.</string>
 
-    <string name="menu_back">‹ رجوع</string>
-    <string name="menu_forward">› تقدّم</string>
-    <string name="menu_reload">⟳ تحديث</string>
+    <string name="menu_back">رجوع</string>
+    <string name="menu_forward">تقدّم</string>
+    <string name="menu_reload">تحديث</string>
     <string name="menu_copy_link">نسخ الرابط</string>
     <string name="link_copied">تم نسخ الرابط</string>
     <string name="menu_translate">ترجمة الصفحة</string>
@@ -117,4 +117,13 @@
     <string name="save">حفظ</string>
     <string name="delete">حذف</string>
     <string name="open">فتح</string>
+
+    <string name="menu_title">القائمة</string>
+    <string name="section_nav">التنقل</string>
+    <string name="section_page">أدوات الصفحة</string>
+    <string name="section_save">الحفظ والفتح</string>
+    <string name="section_app">التطبيق</string>
+    <string name="tab_close">إغلاق التبويب</string>
+    <string name="design_by">الواجهة بتصميم Pally</string>
+    <string name="windows_count">النوافذ المفتوحة (%1$d)</string>
 </resources>

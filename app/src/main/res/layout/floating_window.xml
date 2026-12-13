@@ -9,37 +9,38 @@
         android:layout_height="match_parent"
         android:orientation="vertical"
         android:background="@drawable/bg_window"
-        android:padding="7dp"
-        android:elevation="10dp">
+        android:padding="6dp"
+        android:elevation="14dp">
 
         <LinearLayout
             android:id="@+id/titleBar"
             android:layout_width="match_parent"
-            android:layout_height="38dp"
+            android:layout_height="44dp"
             android:orientation="horizontal"
             android:gravity="center_vertical"
+            android:baselineAligned="false"
             android:paddingStart="5dp"
             android:paddingEnd="5dp"
             android:background="@drawable/bg_titlebar">
 
             <ImageButton
                 android:id="@+id/btnMenu"
-                android:layout_width="28dp"
-                android:layout_height="28dp"
-                android:padding="5dp"
+                android:layout_width="30dp"
+                android:layout_height="30dp"
+                android:padding="7dp"
                 android:scaleType="fitCenter"
-                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:background="@drawable/btn_circle"
                 android:src="@drawable/ic_more"
-                android:tint="@color/text"
-                android:contentDescription="menu" />
+                android:tint="@color/text_dim"
+                android:contentDescription="@string/menu_title" />
 
             <ImageView
                 android:id="@+id/favicon"
-                android:layout_width="15dp"
-                android:layout_height="15dp"
-                android:layout_marginStart="7dp"
+                android:layout_width="16dp"
+                android:layout_height="16dp"
+                android:layout_marginStart="8dp"
                 android:src="@drawable/ic_globe"
-                android:tint="@color/text_dim"
+                android:tint="@color/accent"
                 android:contentDescription="@string/app_name" />
 
             <TextView
@@ -47,46 +48,49 @@
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:layout_marginStart="6dp"
+                android:layout_marginStart="7dp"
+                android:layout_marginEnd="4dp"
                 android:singleLine="true"
                 android:ellipsize="end"
                 android:textColor="@color/text"
-                android:textSize="12sp"
+                android:textSize="12.5sp"
                 android:letterSpacing="0.01"
                 android:text="@string/app_name" />
 
             <ImageButton
                 android:id="@+id/btnMin"
-                android:layout_width="27dp"
-                android:layout_height="27dp"
-                android:padding="6dp"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:padding="7dp"
                 android:scaleType="fitCenter"
-                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:background="@drawable/btn_soft"
                 android:src="@drawable/ic_min"
                 android:tint="@color/text_dim"
                 android:contentDescription="minimize" />
 
             <ImageButton
                 android:id="@+id/btnMax"
-                android:layout_width="27dp"
-                android:layout_height="27dp"
-                android:padding="6dp"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:layout_marginStart="5dp"
+                android:padding="7dp"
                 android:scaleType="fitCenter"
-                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:background="@drawable/btn_soft"
                 android:src="@drawable/ic_max"
                 android:tint="@color/text_dim"
                 android:contentDescription="maximize" />
 
             <ImageButton
                 android:id="@+id/btnClose"
-                android:layout_width="27dp"
-                android:layout_height="27dp"
-                android:padding="6dp"
+                android:layout_width="28dp"
+                android:layout_height="28dp"
+                android:layout_marginStart="5dp"
+                android:padding="7dp"
                 android:scaleType="fitCenter"
-                android:background="?android:attr/selectableItemBackgroundBorderless"
+                android:background="@drawable/btn_soft"
                 android:src="@drawable/ic_close"
                 android:tint="@color/danger"
-                android:contentDescription="close" />
+                android:contentDescription="@string/close" />
         </LinearLayout>
 
         <LinearLayout
@@ -95,64 +99,90 @@
             android:layout_height="0dp"
             android:layout_weight="1"
             android:orientation="vertical"
-            android:layout_marginTop="6dp">
+            android:layout_marginTop="2dp">
 
             <LinearLayout
                 android:id="@+id/addressRow"
                 android:layoutDirection="ltr"
                 android:layout_width="match_parent"
-                android:layout_height="40dp"
+                android:layout_height="46dp"
                 android:orientation="horizontal"
-                android:gravity="center_vertical">
+                android:gravity="center_vertical"
+                android:baselineAligned="false"
+                android:paddingStart="4dp"
+                android:paddingEnd="2dp">
 
                 <TextView
                     android:id="@+id/btnNewTab"
-                    android:layout_width="30dp"
-                    android:layout_height="30dp"
-                    android:layout_marginEnd="6dp"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:layout_marginEnd="7dp"
                     android:gravity="center"
+                    android:includeFontPadding="false"
                     android:text="+"
                     android:textColor="@color/on_accent"
-                    android:textSize="19sp"
-                    android:background="@drawable/bg_tab_active"
-                    android:contentDescription="new tab" />
+                    android:textSize="20sp"
+                    android:background="@drawable/bg_fab"
+                    android:contentDescription="@string/new_tab" />
 
-                <EditText
-                    android:id="@+id/address"
-                    android:layoutDirection="locale"
-                    android:textDirection="locale"
+                <LinearLayout
                     android:layout_width="0dp"
-                    android:layout_height="32dp"
+                    android:layout_height="36dp"
                     android:layout_weight="1"
-                    android:background="@drawable/bg_input"
-                    android:hint="@string/url_hint"
-                    android:textColorHint="@color/text_dim"
-                    android:textColor="@color/text"
-                    android:textSize="12sp"
-                    android:singleLine="true"
-                    android:imeOptions="actionGo"
-                    android:inputType="textUri"
-                    android:paddingStart="12dp"
-                    android:paddingEnd="12dp" />
+                    android:orientation="horizontal"
+                    android:gravity="center_vertical"
+                    android:background="@drawable/bg_pill"
+                    android:paddingStart="4dp"
+                    android:paddingEnd="4dp">
 
-                <ImageButton
-                    android:id="@+id/btnGo"
-                    android:layout_width="30dp"
-                    android:layout_height="30dp"
-                    android:layout_marginStart="6dp"
-                    android:padding="6dp"
-                    android:scaleType="fitCenter"
-                    android:background="?android:attr/selectableItemBackgroundBorderless"
-                    android:src="@drawable/ic_go"
-                    android:tint="@color/accent"
-                    android:contentDescription="go" />
+                    <ImageView
+                        android:layout_width="15dp"
+                        android:layout_height="15dp"
+                        android:layout_marginStart="6dp"
+                        android:src="@drawable/ic_globe"
+                        android:tint="@color/text_dim"
+                        android:contentDescription="@string/app_name" />
+
+                    <EditText
+                        android:id="@+id/address"
+                        android:layoutDirection="locale"
+                        android:textDirection="locale"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_weight="1"
+                        android:layout_marginStart="6dp"
+                        android:background="@null"
+                        android:hint="@string/url_hint"
+                        android:textColorHint="@color/text_dim"
+                        android:textColor="@color/text"
+                        android:textSize="12.5sp"
+                        android:singleLine="true"
+                        android:imeOptions="actionGo"
+                        android:inputType="textUri"
+                        android:paddingStart="0dp"
+                        android:paddingEnd="0dp"
+                        android:paddingTop="0dp"
+                        android:paddingBottom="0dp" />
+
+                    <ImageButton
+                        android:id="@+id/btnGo"
+                        android:layout_width="28dp"
+                        android:layout_height="28dp"
+                        android:padding="6dp"
+                        android:scaleType="fitCenter"
+                        android:background="@drawable/btn_circle"
+                        android:src="@drawable/ic_go"
+                        android:tint="@color/accent"
+                        android:contentDescription="go" />
+                </LinearLayout>
             </LinearLayout>
 
             <HorizontalScrollView
                 android:id="@+id/tabScroll"
                 android:layout_width="match_parent"
-                android:layout_height="30dp"
-                android:layout_marginTop="5dp"
+                android:layout_height="34dp"
+                android:paddingStart="4dp"
+                android:paddingEnd="4dp"
                 android:scrollbars="none"
                 android:overScrollMode="never">
 
@@ -169,42 +199,44 @@
                 android:id="@+id/navRow"
                 android:layoutDirection="ltr"
                 android:layout_width="match_parent"
-                android:layout_height="27dp"
-                android:layout_marginTop="4dp"
+                android:layout_height="32dp"
                 android:orientation="horizontal"
-                android:gravity="center_vertical">
+                android:gravity="center_vertical"
+                android:baselineAligned="false"
+                android:paddingStart="6dp"
+                android:paddingEnd="6dp">
 
                 <ImageButton
                     android:id="@+id/btnNavBack"
-                    android:layout_width="26dp"
-                    android:layout_height="26dp"
-                    android:padding="6dp"
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
+                    android:padding="7dp"
                     android:scaleType="fitCenter"
-                    android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:background="@drawable/btn_circle"
                     android:src="@drawable/ic_back"
                     android:tint="@color/text_dim"
                     android:contentDescription="@string/menu_back" />
 
                 <ImageButton
                     android:id="@+id/btnNavForward"
-                    android:layout_width="26dp"
-                    android:layout_height="26dp"
-                    android:layout_marginStart="4dp"
-                    android:padding="6dp"
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
+                    android:layout_marginStart="2dp"
+                    android:padding="7dp"
                     android:scaleType="fitCenter"
-                    android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:background="@drawable/btn_circle"
                     android:src="@drawable/ic_forward"
                     android:tint="@color/text_dim"
                     android:contentDescription="@string/menu_forward" />
 
                 <ImageButton
                     android:id="@+id/btnNavReload"
-                    android:layout_width="26dp"
-                    android:layout_height="26dp"
-                    android:layout_marginStart="4dp"
-                    android:padding="6dp"
+                    android:layout_width="28dp"
+                    android:layout_height="28dp"
+                    android:layout_marginStart="2dp"
+                    android:padding="7dp"
                     android:scaleType="fitCenter"
-                    android:background="?android:attr/selectableItemBackgroundBorderless"
+                    android:background="@drawable/btn_circle"
                     android:src="@drawable/ic_reload"
                     android:tint="@color/text_dim"
                     android:contentDescription="@string/menu_reload" />
@@ -214,8 +246,8 @@
                 android:id="@+id/progress"
                 style="?android:attr/progressBarStyleHorizontal"
                 android:layout_width="match_parent"
-                android:layout_height="2dp"
-                android:layout_marginTop="2dp"
+                android:layout_height="3dp"
+                android:layout_marginTop="1dp"
                 android:max="100"
                 android:progress="0"
                 android:progressTint="@color/accent"
@@ -232,15 +264,14 @@
 
     <ImageView
         android:id="@+id/grip"
-        android:layout_width="34dp"
-        android:layout_height="34dp"
+        android:layout_width="30dp"
+        android:layout_height="30dp"
         android:layout_gravity="bottom|right"
-        android:layout_margin="6dp"
+        android:layout_margin="8dp"
         android:background="@drawable/bg_grip"
-        android:alpha="0.5"
-        android:padding="11dp"
-        android:src="@drawable/ic_go"
+        android:padding="9dp"
+        android:src="@drawable/ic_grip"
         android:tint="@color/on_accent"
         android:contentDescription="resize"
-        android:elevation="12dp" />
+        android:elevation="16dp" />
 </com.pally.floatinginst.WindowRoot>
