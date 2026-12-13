@@ -14,10 +14,25 @@ android {
         versionName = "1.1.0"
     }
 
+    signingConfigs {
+        // A committed debug key keeps the signature stable so a new build installs
+        // straight over the previous one instead of needing an uninstall.
+        getByName("debug") {
+            val ks = rootProject.file("keystore/debug.keystore")
+            if (ks.exists()) {
+                storeFile = ks
+                storePassword = "android"
+                keyAlias = "androiddebugkey"
+                keyPassword = "android"
+            }
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false
             isShrinkResources = false
+            signingConfig = signingConfigs.getByName("debug")
         }
     }
 

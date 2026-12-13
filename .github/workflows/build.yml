@@ -20,6 +20,25 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Ensure a stable debug keystore
+        run: |
+          set -euo pipefail
+          if [ ! -f keystore/debug.keystore ]; then
+            mkdir -p keystore
+            keytool -genkeypair -v \
+              -keystore keystore/debug.keystore \
+              -storetype JKS \
+              -storepass android -keypass android \
+              -alias androiddebugkey \
+              -keyalg RSA -keysize 2048 -validity 10950 \
+              -dname "CN=Android Debug,O=Android,C=US"
+            git config user.name "floating-inst-bot"
+            git config user.email "floating-inst-bot@users.noreply.github.com"
+            git add keystore/debug.keystore
+            git commit -m "add a committed debug keystore so updates install in place"
+            git push
+          fi
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -46,8 +65,8 @@ jobs:
           body: |
             Floating Inst. v1.1.0 — fast floating browser for Android.
 
-            New window menu: back/forward/reload, copy link, translate page, desktop mode, ad-block, history, clear history, settings, downloads, new window, open windows, quick links, save bookmark, bookmarks, date & select fix.
+            Window menu: back/forward/reload, copy link, translate page, desktop mode, ad-block, history, clear history, settings, downloads, new window, open windows, quick links, save bookmark, bookmarks, date & select fix.
 
-            Package com.pally.floatinginst — installs over 1.0.
+            Package com.pally.floatinginst · versionCode 2 · installs over 1.0.
           files: floating-inst-pally-v1.1.0.apk
           make_latest: true
