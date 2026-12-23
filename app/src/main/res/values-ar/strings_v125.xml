@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="default_browser_title">المتصفح الافتراضي</string>
+    <string name="default_browser_not_default">Floating Inst. مش المتصفح الافتراضي لسه. التطبيقات اللي بتفتح روابط هتفضل تفتحها في كروم أو غيره.</string>
+    <string name="default_browser_is_default">Floating Inst. هو المتصفح الافتراضي.</string>
+    <string name="default_browser_make">اجعل Floating Inst. هو المتصفح الافتراضي</string>
+    <string name="default_browser_help">لو تطبيق تاني فشل يفتح لينك لأن كروم متجمّد: إما تفكّ تجميد كروم، أو تخلّي Floating Inst المتصفح الافتراضي</string>
+    <string name="default_browser_failed">مش قادر أفتح إعدادات المتصفح الافتراضي</string>
+    <string name="default_browser_chooser_title">اختار Floating Inst. واضغط «دائمًا» عشان يبقى المتصفح الافتراضي</string>
+</resources>

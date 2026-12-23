@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="default_browser_title">Default browser</string>
+    <string name="default_browser_not_default">Floating Inst. isn\'t your default browser yet. Apps that open links keep using Chrome or another browser.</string>
+    <string name="default_browser_is_default">Floating Inst. is your default browser.</string>
+    <string name="default_browser_make">Make Floating Inst. your default browser</string>
+    <string name="default_browser_help">If another app fails to open a link because Chrome is frozen: either unfreeze Chrome, or make Floating Inst. the default browser.</string>
+    <string name="default_browser_failed">Couldn\'t open the default browser settings</string>
+    <string name="default_browser_chooser_title">Pick Floating Inst. and tap Always to make it the default browser</string>
+</resources>

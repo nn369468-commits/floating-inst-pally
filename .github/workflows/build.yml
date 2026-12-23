@@ -48,28 +48,28 @@ jobs:
         run: gradle assembleDebug --no-daemon --stacktrace
 
       - name: Copy APK to a friendly name
-        run: cp app/build/outputs/apk/debug/app-debug.apk floating-inst-pally-v1.2.4.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk floating-inst-pally-v1.2.5.apk
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: floating-inst-pally-v1.2.4
+          name: floating-inst-pally-v1.2.5
           path: app/build/outputs/apk/debug/app-debug.apk
 
       - name: Publish release
         if: success()
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.2.4
-          name: "Floating Inst. v1.2.4 — افتح اللينكات حتى لو كروم مقفول"
+          tag_name: v1.2.5
+          name: "Floating Inst. v1.2.5 — المتصفح الافتراضي"
           body: |
-            Floating Inst. v1.2.4 — open links even when Chrome is frozen, on top of v1.2.3.
+            Floating Inst. v1.2.5 — become the default browser, on top of v1.2.4.
 
-            - Links aimed at Chrome (com.android.chrome) and links or intents whose target app is disabled/suspended (e.g. frozen by a root freezer like Ice Box) no longer show Android's «التطبيق غير متاح» dialog from inside Floating Inst. They load in the floating window instead (open-inside behaviour).
-            - link routing preflights the target: Chrome, a disabled/suspended package or a launch that throws/fails returns to the floating window for any http/https or browser_fallback_url; market:// falls back to the Play web page inside. Non-web schemes with no working app show the app's own short toast instead of a system dialog.
-            - Floating Inst. is a full browser candidate for links from other apps: main activity stays exported with ACTION_VIEW for http/https (DEFAULT + BROWSABLE), plus a new ACTION_WEB_SEARCH intent-filter; WEB_SEARCH queries open a floating window with the search results. No autoVerify, no priority.
-            - Downloads, ad block, settings, popup policy and design from v1.2.3 are unchanged.
+            - A visible button «اجعل Floating Inst. هو المتصفح الافتراضي» on the home screen and in Settings. On Android 10+ it opens Android's browser-role request (RoleManager.ROLE_BROWSER), with the system «Default apps» screen as a fallback; on Android 8–9 it opens a link chooser with a note to pick Floating Inst. and tap «دائمًا». A status line shows whether Floating Inst. is the default browser now.
+            - The manifest qualifies for the browser role: exported main activity with ACTION_VIEW for http and https + DEFAULT + BROWSABLE (kept from 1.2.4, no autoVerify and no priority), CATEGORY_APP_BROWSER on the launcher filter, and android.software.webview declared. A link opened through the browser role opens in a floating window and the activity finishes back to the app underneath.
+            - A help note in Settings: «لو تطبيق تاني فشل يفتح لينك لأن كروم متجمّد: إما تفكّ تجميد كروم، أو تخلّي Floating Inst المتصفح الافتراضي».
+            - Nothing else changed: downloads, ad block, links/Chrome fallback, settings, popup policy and design from v1.2.4 stay the same.
 
-            Package com.pally.floatinginst - versionCode 7 - versionName 1.2.4 - installs over 1.2.3 with the same key.
-          files: floating-inst-pally-v1.2.4.apk
+            Package com.pally.floatinginst - versionCode 8 - versionName 1.2.5 - installs over 1.2.4 with the same key.
+          files: floating-inst-pally-v1.2.5.apk
           make_latest: true

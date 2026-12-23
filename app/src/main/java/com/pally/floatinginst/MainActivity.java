@@ -30,6 +30,7 @@ public class MainActivity extends Activity {
     private LinearLayout listWindows;
     private TextView emptyWindows;
     private TextView windowsLabel;
+    private TextView defaultBrowserStatus;
 
     @Override
     protected void attachBaseContext(Context base) {
@@ -60,6 +61,22 @@ public class MainActivity extends Activity {
         btnOverlay.setVisibility(granted ? View.GONE : View.VISIBLE);
         homeAddress.setText(Prefs.home(this));
         refreshWindowList();
+        refreshDefaultBrowser();
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == DefaultBrowser.REQUEST_CODE) {
+            refreshDefaultBrowser();
+            Toast.makeText(this, DefaultBrowser.status(this), Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void refreshDefaultBrowser() {
+        if (defaultBrowserStatus != null) {
+            defaultBrowserStatus.setText(DefaultBrowser.status(this));
+        }
     }
 
     private View buildUi() {
@@ -142,6 +159,32 @@ public class MainActivity extends Activity {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         plp.setMargins(0, UiKit.dp(this, 14), 0, 0);
         content.addView(permission, plp);
+
+        // ------------------------------------------------- default browser card
+        LinearLayout browserCard = UiKit.card(this);
+        browserCard.addView(UiKit.text(this, getString(R.string.default_browser_title), 14,
+                getColor(R.color.text), true));
+        defaultBrowserStatus = UiKit.text(this, DefaultBrowser.status(this), 12.5f,
+                getColor(R.color.text_dim), false);
+        defaultBrowserStatus.setPadding(0, UiKit.dp(this, 6), 0, 0);
+        defaultBrowserStatus.setLineSpacing(UiKit.dp(this, 3), 1f);
+        browserCard.addView(defaultBrowserStatus);
+
+        View btnDefaultBrowser = UiKit.button(this, getString(R.string.default_browser_make), true);
+        btnDefaultBrowser.setOnClickListener(v -> {
+            if (!DefaultBrowser.request(this)) {
+                Toast.makeText(this, R.string.default_browser_failed, Toast.LENGTH_LONG).show();
+            }
+        });
+        LinearLayout.LayoutParams dbp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        dbp.setMargins(0, UiKit.dp(this, 12), 0, 0);
+        browserCard.addView(btnDefaultBrowser, dbp);
+
+        LinearLayout.LayoutParams bclp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        bclp.setMargins(0, UiKit.dp(this, 14), 0, 0);
+        content.addView(browserCard, bclp);
 
         // ---------------------------------------------------- address + open
         homeAddress = UiKit.input(this, getString(R.string.url_hint));
