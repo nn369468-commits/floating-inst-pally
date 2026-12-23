@@ -1,6 +1,8 @@
 name: Build APK
 
 on:
+  push:
+    branches: [ main ]
   workflow_dispatch:
 
 permissions:
@@ -46,10 +48,30 @@ jobs:
         run: gradle assembleDebug --no-daemon --stacktrace
 
       - name: Copy APK to a friendly name
-        run: cp app/build/outputs/apk/debug/app-debug.apk floating-inst-pally-v1.2.1.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk floating-inst-pally-v1.2.2.apk
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: floating-inst-pally-v1.2.1
+          name: floating-inst-pally-v1.2.2
           path: app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Publish release
+        if: success()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.2.2
+          name: "Floating Inst. v1.2.2 — إصلاح"
+          body: |
+            Floating Inst. v1.2.2 — regression fix on top of v1.2.0.
+
+            - Ad block is back to the v1.2.0 request blocker (known ad, tracker and analytics hosts), unchanged in how it works, with a wider host list (video, mobile, popunder and regional ad networks). No scripts are injected into pages for blocking.
+            - Downloads go straight through the v1.2.0 path (WebView download listener to the built-in download manager). Nothing in the download path touches the windows or tabs.
+            - Popups and new windows never take over the screen: a popup that no tap asked for is blocked, and a tapped popup opens as a background tab; an ad page opened as a popup is closed. The current tab and window stay exactly where they are.
+            - Open links inside the browser (on by default) and the Android "open with" chooser entry are kept from v1.2.1.
+            - Finished downloads keep the file options from v1.2.1 (open with, share, open Downloads folder, delete).
+            - The automatic download-gateway helper (jump/continue bar) and the stealth ad-block option are not in this build; they stay pending for the next version.
+
+            Package com.pally.floatinginst - versionCode 5 - versionName 1.2.2 - installs over 1.2.1 with the same key.
+          files: floating-inst-pally-v1.2.2.apk
+          make_latest: true
