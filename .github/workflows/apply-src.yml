@@ -1,0 +1,31 @@
+name: Apply prepared sources
+
+on:
+  workflow_dispatch:
+    inputs:
+      payload:
+        description: base64 tar.gz of the changed files
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  apply:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Unpack the changed files and commit them to main
+        env:
+          PAYLOAD: ${{ github.event.inputs.payload }}
+        run: |
+          set -euo pipefail
+          printf '%s' "$PAYLOAD" | base64 -d > /tmp/changes.tgz
+          tar tzf /tmp/changes.tgz
+          tar xzf /tmp/changes.tgz -C .
+          git config user.name "nn369468-commits"
+          git config user.email "nn369468@gmail.com"
+          git add -A
+          git commit -m "v1.2.1: in-app link switch, chooser option kept, download actions, wider ad block"
+          git push
