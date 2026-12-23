@@ -48,28 +48,28 @@ jobs:
         run: gradle assembleDebug --no-daemon --stacktrace
 
       - name: Copy APK to a friendly name
-        run: cp app/build/outputs/apk/debug/app-debug.apk floating-inst-pally-v1.2.5.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk floating-inst-pally-v1.2.6.apk
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: floating-inst-pally-v1.2.5
+          name: floating-inst-pally-v1.2.6
           path: app/build/outputs/apk/debug/app-debug.apk
 
       - name: Publish release
         if: success()
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.2.5
-          name: "Floating Inst. v1.2.5 — المتصفح الافتراضي"
+          tag_name: v1.2.6
+          name: "Floating Inst. v1.2.6 — من غير الفلاش الأبيض"
           body: |
-            Floating Inst. v1.2.5 — become the default browser, on top of v1.2.4.
+            Floating Inst. v1.2.6 — no white flash when a link opens from another app, on top of v1.2.5.
 
-            - A visible button «اجعل Floating Inst. هو المتصفح الافتراضي» on the home screen and in Settings. On Android 10+ it opens Android's browser-role request (RoleManager.ROLE_BROWSER), with the system «Default apps» screen as a fallback; on Android 8–9 it opens a link chooser with a note to pick Floating Inst. and tap «دائمًا». A status line shows whether Floating Inst. is the default browser now.
-            - The manifest qualifies for the browser role: exported main activity with ACTION_VIEW for http and https + DEFAULT + BROWSABLE (kept from 1.2.4, no autoVerify and no priority), CATEGORY_APP_BROWSER on the launcher filter, and android.software.webview declared. A link opened through the browser role opens in a floating window and the activity finishes back to the app underneath.
-            - A help note in Settings: «لو تطبيق تاني فشل يفتح لينك لأن كروم متجمّد: إما تفكّ تجميد كروم، أو تخلّي Floating Inst المتصفح الافتراضي».
-            - Nothing else changed: downloads, ad block, links/Chrome fallback, settings, popup policy and design from v1.2.4 stay the same.
+            - Cause: tapping a link launched MainActivity (singleTask, light window background #F6F5FC), which drew its light window for a moment before starting the floating service and finishing.
+            - Fix: ACTION_VIEW (http/https) and ACTION_WEB_SEARCH moved from MainActivity to a new exported, invisible OpenLinkActivity trampoline: transparent theme, no layout, no animation, no preview and a transparent splash on Android 12+, its own task affinity and no recents entry, so the main task never comes to the front. It starts FloatingService with the URL and finishes immediately. Without overlay permission it falls back to the home screen with the permission card, as before. MainActivity's launcher filter is unchanged; the browser-role qualifier stays on the trampoline's VIEW filter.
+            - Floating window: the window root and the WebView start with the app's dark navy #0E1B2A until the page paints (window root + web container background navy, every new WebView background navy, onPageStarted resets it to navy, onPageFinished restores the normal white page background), so a load never flashes white.
+            - Nothing from v1.2.5 changed: default-browser button/status, LinkRouter fallback when Chrome is frozen, downloads, settings, ad block and popup policy are intact.
 
-            Package com.pally.floatinginst - versionCode 8 - versionName 1.2.5 - installs over 1.2.4 with the same key.
-          files: floating-inst-pally-v1.2.5.apk
+            Package com.pally.floatinginst - versionCode 9 - versionName 1.2.6 - installs over 1.2.5 with the same key.
+          files: floating-inst-pally-v1.2.6.apk
           make_latest: true
