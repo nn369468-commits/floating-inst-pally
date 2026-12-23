@@ -48,27 +48,33 @@ jobs:
         run: gradle assembleDebug --no-daemon --stacktrace
 
       - name: Copy APK to a friendly name
-        run: cp app/build/outputs/apk/debug/app-debug.apk floating-inst-pally-v1.2.0.apk
+        run: cp app/build/outputs/apk/debug/app-debug.apk floating-inst-pally-v1.2.1.apk
 
       - name: Upload artifact
         uses: actions/upload-artifact@v4
         with:
-          name: floating-inst-pally-v1.2.0
+          name: floating-inst-pally-v1.2.1
           path: app/build/outputs/apk/debug/app-debug.apk
 
       - name: Publish release
         if: success()
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.2.0
-          name: Floating Inst. v1.2.0
+          tag_name: v1.2.1
+          name: "Floating Inst. v1.2.1 — تصميم Pally"
           body: |
-            Floating Inst. v1.2.0 - fast floating browser for Android, in a brand new design.
+            Floating Inst. v1.2.1 - same navy and coral Pally design, with the link, download and ad fixes.
 
-            New look: an indigo and coral palette with matching light and dark themes, a rounded window frame, a new title bar with soft circular window buttons, a pill address bar with the go button inside it, rounded tab chips, and a designed grouped menu with line icons. Settings, downloads, history, bookmarks, quick links and the open-window list were rebuilt in the same language.
+            - Open links inside the browser (on by default, in the window menu and Settings): an intent:// link aimed at Chrome, googlechrome:// links and browser fallbacks now load in the floating window instead of leaving the app. tel:, mailto:, whatsapp: and other app links still open their own app.
+            - Floating Inst. is listed in Android's "open with" chooser for http/https links (VIEW + BROWSABLE filter kept, exported main activity).
+            - Downloads: tapping a finished file shows its options - open with the system chooser, share, open the Downloads folder, or delete the file. New built-in file provider (content://com.pally.floatinginst.files/...) with res/xml/file_paths.xml for the Download folder. Pause / resume / cancel stay.
+            - Ad block: wider host and ad-path list, ad redirects and ad click-throughs stopped, window.open popups to ad hosts blocked by an injected shim, a visible count of blocked items in the menu, and the same on/off toggle.
 
-            Every feature is unchanged: 8 windows, cascade, 10 tabs per window, minimize / maximize, drag and resize, shared cookies and session, window.open as a tab, focus handoff, file chooser, date and select fix, desktop mode, ad-block, translate, history, downloads with pause / resume / cancel / retry, quick links, bookmarks and settings.
+            - Download path helper: hop-aware navigation per tab, gateway page detection (file links in href/data-/onclick/script/meta refresh, download words with countdown or skip text), a bar with "Jump to download link" (scans and sends the best file URL to the downloader, lists candidates when several), "Continue download" (returns to the gateway page and presses its button again for the tap-several-times loop) and "Retry last link". File links from window.open / anchors download instead of opening ad pages; popups without a tap are dropped.
+            - Stealth ad block "Hide ad block from sites" (menu + Settings): quiet 200 stubs, ad scripts allowed to load, no injected globals or window.open override, blank page on ad navigations, adblock-detection banners hidden, popups routed through a detached WebView that drops ad hops and downloads file links.
 
-            Package com.pally.floatinginst - versionCode 3 - installs over 1.1.
-          files: floating-inst-pally-v1.2.0.apk
+            All earlier features are kept: 8 windows, cascade, 10 tabs per window, minimize / maximize, drag and resize, shared cookies and session, window.open as a tab, focus handoff, file chooser, date and select fix, desktop mode, translate, history, downloads, quick links, bookmarks, settings, shrink button, 13 menu items plus the new one.
+
+            Package com.pally.floatinginst - versionCode 4 - versionName 1.2.1 - installs over 1.2.0.
+          files: floating-inst-pally-v1.2.1.apk
           make_latest: true

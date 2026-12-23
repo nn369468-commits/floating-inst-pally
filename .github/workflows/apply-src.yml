@@ -38,6 +38,7 @@ jobs:
           echo "$EXPECT  /tmp/changes.tar.xz" | sha256sum -c -
           python3 -c "import lzma; open('/tmp/changes.tar','wb').write(lzma.open('/tmp/changes.tar.xz','rb').read())"
           tar xf /tmp/changes.tar -C .
+          git checkout -- .github/workflows/build.yml || true
           git status --short
           git config user.name "nn369468-commits"
           git config user.email "nn369468@gmail.com"
