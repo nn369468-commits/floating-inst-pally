@@ -24,13 +24,14 @@ jobs:
           with tarfile.open(fileobj=io.BytesIO(data)) as t:
               t.extractall('.')
           PY
+          git checkout -- .github/workflows/build.yml || true
           rm -f app/src/main/java/com/pally/floatinginst/DownloadHelper.java \
                 app/src/main/java/com/pally/floatinginst/JsBridge.java \
                 app/src/main/java/com/pally/floatinginst/Scripts.java \
                 app/src/main/res/values/strings_v121.xml \
                 app/src/main/res/values-ar/strings_v121.xml \
-                payload-122.b64 \
-                .github/workflows/apply-src.yml
+                payload-122.b64
+          git status --short
           git config user.name "nn369468-commits"
           git config user.email "nn369468@gmail.com"
           git add -A
