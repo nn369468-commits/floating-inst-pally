@@ -9,13 +9,15 @@ permissions:
 jobs:
   apply:
     runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
     steps:
       - uses: actions/checkout@v4
 
       - name: Download, verify and unpack the prepared sources
         run: |
           set -euo pipefail
-          curl -sSL -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/octet-stream" \
+          curl -sSL -H "Authorization: Bearer $GH_TOKEN" -H "Accept: application/octet-stream" \
             "https://api.github.com/repos/nn369468-commits/floating-inst-pally/releases/assets/925371681" \
             -o payload.tar.xz
           echo "c08b82908a8b3250b72d589b92cbfa407a4a5aa1affc49c18e6299d9a9c8183f  payload.tar.xz" | sha256sum -c -
@@ -34,5 +36,5 @@ jobs:
       - name: Remove the temporary payload release
         if: always()
         run: |
-          curl -sS -X DELETE -H "Authorization: Bearer $GITHUB_TOKEN" \
+          curl -sS -X DELETE -H "Authorization: Bearer $GH_TOKEN" \
             "https://api.github.com/repos/nn369468-commits/floating-inst-pally/releases/493930302" || true
