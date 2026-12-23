@@ -76,12 +76,24 @@ public class FloatingWindow implements WindowMenu.Host {
         Bitmap icon;
         int progress = 100;
         boolean desktop = false;
+        DownloadHelper.Scan lastScan;
+        String lastDownloadUrl = "";
+        long lastHopAt = 0;
+        final java.util.ArrayDeque<String> hops = new java.util.ArrayDeque<>();
+        String gatewayUrl = "";
+        int gatewayVisits = 0;
+        boolean pendingAutoClick = false;
     }
 
     private final EditText address;
     private final TextView titleView;
     private final ImageView favicon;
     private final ProgressBar progress;
+    private LinearLayout dlBar;
+    private TextView dlJumpBtn;
+    private TextView dlRetryBtn;
+    private TextView dlContBtn;
+    private boolean lastGateway = false;
 
     private boolean collapsed = false;
     private boolean maximized = false;
@@ -124,6 +136,7 @@ public class FloatingWindow implements WindowMenu.Host {
         titleView = root.findViewById(R.id.winTitle);
         favicon = root.findViewById(R.id.favicon);
         progress = root.findViewById(R.id.progress);
+        buildDownloadBar();
         titleBar = root.findViewById(R.id.titleBar);
         ImageButton btnMin = root.findViewById(R.id.btnMin);
         ImageButton btnMax = root.findViewById(R.id.btnMax);
@@ -260,6 +273,8 @@ public class FloatingWindow implements WindowMenu.Host {
         else favicon.setImageResource(R.drawable.ic_globe);
         progress.setProgress(t.progress);
         progress.setVisibility(t.progress >= 100 ? View.GONE : View.VISIBLE);
+        lastGateway = t.lastScan != null && t.lastScan.gateway;
+        updateDownloadBar();
         refreshTabs();
     }
 
@@ -485,6 +500,162 @@ public class FloatingWindow implements WindowMenu.Host {
         if (web != null) web.reload();
     }
 
+    public int blockedCount() {
+        return AdBlocker.blockedCount();
+    }
+
+    public boolean openInside() {
+        return Prefs.openInside(service);
+    }
+
+    public void setOpenInside(boolean on) {
+        Prefs.setOpenInside(service, on);
+    }
+
+    public boolean stealthAds() {
+        return Prefs.stealthAds(service);
+    }
+
+    public void setStealthAds(boolean on) {
+        Prefs.setStealthAds(service, on);
+        if (web != null) web.reload();
+    }
+
+    // ------------------------------------------------------- download helper
+
+    private void buildDownloadBar() {
+        dlBar = new LinearLayout(service);
+        dlBar.setOrientation(LinearLayout.HORIZONTAL);
+        dlBar.setGravity(Gravity.CENTER_VERTICAL);
+        dlBar.setPadding(dp(4), dp(3), dp(4), dp(3));
+        dlBar.setVisibility(View.GONE);
+        dlJumpBtn = UiKit.pill(service, service.getString(R.string.dl_jump), true);
+        dlJumpBtn.setTextSize(11);
+        dlJumpBtn.setPadding(dp(8), dp(5), dp(8), dp(5));
+        dlJumpBtn.setOnClickListener(v -> jumpToDownload());
+        dlRetryBtn = UiKit.pill(service, service.getString(R.string.dl_retry_last), false);
+        dlRetryBtn.setTextSize(11);
+        dlRetryBtn.setPadding(dp(8), dp(5), dp(8), dp(5));
+        dlRetryBtn.setOnClickListener(v -> retryLastDownload());
+        dlContBtn = UiKit.pill(service, service.getString(R.string.dl_continue), false);
+        dlContBtn.setTextSize(11);
+        dlContBtn.setPadding(dp(8), dp(5), dp(8), dp(5));
+        dlContBtn.setOnClickListener(v -> continueDownload());
+        LinearLayout.LayoutParams p1 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        p1.setMarginEnd(dp(5));
+        LinearLayout.LayoutParams p2 = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        p2.setMarginEnd(dp(5));
+        dlBar.addView(dlJumpBtn, p1);
+        dlBar.addView(dlContBtn, p2);
+        dlBar.addView(dlRetryBtn, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        try { ((LinearLayout) contentArea).addView(dlBar, 0, blp); } catch (Exception ignored) {}
+    }
+
+    private void updateDownloadBar() {
+        if (dlBar == null || activeTab == null) return;
+        boolean hasLast = !activeTab.lastDownloadUrl.isEmpty();
+        boolean show = lastGateway || hasLast;
+        dlBar.setVisibility(show ? View.VISIBLE : View.GONE);
+        dlRetryBtn.setVisibility(hasLast ? View.VISIBLE : View.GONE);
+        dlContBtn.setVisibility(activeTab.gatewayVisits >= 2 ? View.VISIBLE : View.GONE);
+    }
+
+    private void scanPage() {
+        final WebView w = web;
+        final Tab tab = activeTab;
+        if (w == null || tab == null) return;
+        try {
+            w.evaluateJavascript(Scripts.SCAN, value -> {
+                DownloadHelper.Scan sc = DownloadHelper.parse(value == null ? "" : value);
+                tab.lastScan = sc;
+                if (sc.gateway) {
+                    String norm = normalise(sc.pageUrl);
+                    if (!norm.isEmpty() && norm.equals(tab.gatewayUrl)) {
+                        tab.gatewayVisits++;
+                    } else if (!norm.isEmpty()) {
+                        if (tab.gatewayVisits == 0) { tab.gatewayUrl = norm; tab.gatewayVisits = 1; }
+                    }
+                }
+                if (tab == activeTab) {
+                    lastGateway = sc.gateway;
+                    updateDownloadBar();
+                }
+            });
+        } catch (Exception ignored) {}
+    }
+
+    private static String normalise(String u) {
+        if (u == null) return "";
+        int q = u.indexOf('#'); if (q >= 0) u = u.substring(0, q);
+        return u.trim();
+    }
+
+    public void jumpToDownload() {
+        final WebView w = web;
+        if (w == null) return;
+        try {
+            w.evaluateJavascript(Scripts.SCAN, value -> {
+                DownloadHelper.Scan sc = DownloadHelper.parse(value == null ? "" : value);
+                if (activeTab != null) activeTab.lastScan = sc;
+                lastGateway = sc.gateway;
+                updateDownloadBar();
+                if (!sc.cands.isEmpty()) {
+                    if (sc.cands.size() == 1) startLinkDownload(sc.cands.get(0).url);
+                    else DownloadHelper.showPicker(service, sc.cands, this::startLinkDownload);
+                    return;
+                }
+                if (sc.meta != null && !sc.meta.isEmpty()) {
+                    startLinkDownload(resolveUrl(sc.meta));
+                    return;
+                }
+                Toast.makeText(service, R.string.dl_no_link_found, Toast.LENGTH_LONG).show();
+            });
+        } catch (Exception ignored) {}
+    }
+
+    private String resolveUrl(String rel) {
+        if (rel == null) return null;
+        String r = rel.trim();
+        String l = r.toLowerCase(java.util.Locale.US);
+        if (l.startsWith("http://") || l.startsWith("https://")) return r;
+        try {
+            String base = activeTab != null ? activeTab.url : null;
+            if (base == null || base.isEmpty()) return r;
+            return new java.net.URL(new java.net.URL(base), r).toString();
+        } catch (Exception e) { return r; }
+    }
+
+    private void retryLastDownload() {
+        Tab t = activeTab;
+        if (t == null || t.lastDownloadUrl.isEmpty()) {
+            Toast.makeText(service, R.string.dl_no_link_found, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        startLinkDownload(t.lastDownloadUrl);
+    }
+
+    /** Goes back to the gateway page and presses its download button once more. */
+    private void continueDownload() {
+        Tab t = activeTab;
+        if (t == null || t.gatewayUrl.isEmpty() || web == null) {
+            jumpToDownload();
+            return;
+        }
+        t.pendingAutoClick = true;
+        web.loadUrl(t.gatewayUrl);
+        Toast.makeText(service, R.string.dl_auto_click, Toast.LENGTH_SHORT).show();
+    }
+
+    void startLinkDownload(String url) {
+        if (url == null || url.isEmpty()) return;
+        String ua = null;
+        try { ua = web.getSettings().getUserAgentString(); } catch (Exception ignored) {}
+        if (activeTab != null) activeTab.lastDownloadUrl = url;
+        enqueueDownload(url, ua, null, null);
+        updateDownloadBar();
+    }
+
     @Override
     public boolean dateFix() {
         return Prefs.dateFix(service);
@@ -503,6 +674,17 @@ public class FloatingWindow implements WindowMenu.Host {
     private void injectFix(WebView w) {
         if (w == null || !Prefs.dateFix(service)) return;
         try { w.evaluateJavascript(PageFix.JS, null); } catch (Exception ignored) {}
+    }
+
+    private void injectAdShield(WebView w) {
+        if (w == null || !AdBlocker.enabled) return;
+        if (Prefs.stealthAds(service)) return;
+        try { w.evaluateJavascript(Scripts.SHIELD, null); } catch (Exception ignored) {}
+    }
+
+    private void injectStealthClean(WebView w) {
+        if (w == null || !AdBlocker.enabled || !Prefs.stealthAds(service)) return;
+        try { w.evaluateJavascript(Scripts.STEALTH_CLEAN, null); } catch (Exception ignored) {}
     }
 
     @Override
@@ -739,11 +921,19 @@ public class FloatingWindow implements WindowMenu.Host {
 
         CookieManager.getInstance().setAcceptCookie(true);
         CookieManager.getInstance().setAcceptThirdPartyCookies(w, true);
+        w.addJavascriptInterface(new JsBridge(new JsBridge.Callback() {
+            @Override public void onDownloadLink(String url) { startLinkDownload(url); }
+            @Override public void onBlockedPopup(String url) { AdBlocker.noteBlocked(); }
+        }), "PallyJs");
 
         w.setWebViewClient(new WebViewClient() {
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest request) {
                 String url = request.getUrl() == null ? null : request.getUrl().toString();
+                if (url != null && AdBlocker.isBlockedNav(url)) {
+                    AdBlocker.noteBlocked();
+                    return true;
+                }
                 return LinkRouter.handle(service, view, url);
             }
 
@@ -753,21 +943,45 @@ public class FloatingWindow implements WindowMenu.Host {
                 tab.url = url == null ? "" : url;
                 tab.progress = 0;
                 tab.title = host != null ? host : (view.getTitle() == null ? "" : view.getTitle());
+                long now = System.currentTimeMillis();
+                String hu = url == null ? "" : url;
+                if (tab.lastHopAt > 0 && now - tab.lastHopAt < 20000 && !hu.isEmpty()) {
+                    tab.hops.addLast(hu);
+                } else {
+                    tab.hops.clear();
+                    if (!hu.isEmpty()) tab.hops.addLast(hu);
+                }
+                while (tab.hops.size() > 12) tab.hops.pollFirst();
+                tab.lastHopAt = now;
                 if (tab == activeTab) {
                     progress.setVisibility(View.VISIBLE);
                     progress.setProgress(0);
                     titleView.setText(tab.title);
                     if (!address.hasFocus() && url != null) address.setText(url);
                 }
+                injectAdShield(view);
                 refreshTabs();
             }
 
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView view, WebResourceRequest request) {
-                if (!request.isForMainFrame() && request.getUrl() != null
-                        && AdBlocker.isBlocked(request.getUrl().toString())) {
-                    return new WebResourceResponse("text/plain", "utf-8",
-                            new ByteArrayInputStream(new byte[0]));
+                if (request.getUrl() != null) {
+                    String u = request.getUrl().toString();
+                    if (request.isForMainFrame()) {
+                        if (AdBlocker.isBlockedNav(u)) {
+                            AdBlocker.noteBlocked();
+                            return Prefs.stealthAds(service) ? silentPage() : blockedPage(u);
+                        }
+                    } else if (AdBlocker.isBlocked(u)) {
+                        AdBlocker.noteBlocked();
+                        if (Prefs.stealthAds(service)) {
+                            WebResourceResponse stub = stealthStub(u);
+                            if (stub != null) return stub;
+                        } else {
+                            return new WebResourceResponse("text/plain", "utf-8",
+                                    new ByteArrayInputStream(new byte[0]));
+                        }
+                    }
                 }
                 return super.shouldInterceptRequest(view, request);
             }
@@ -776,6 +990,7 @@ public class FloatingWindow implements WindowMenu.Host {
             public void onPageCommitVisible(WebView view, String url) {
                 super.onPageCommitVisible(view, url);
                 injectFix(view);
+                injectAdShield(view);
             }
 
             @Override
@@ -788,6 +1003,13 @@ public class FloatingWindow implements WindowMenu.Host {
                     if (t != null && !t.isEmpty()) titleView.setText(t);
                 }
                 injectFix(view);
+                injectAdShield(view);
+                injectStealthClean(view);
+                if (tab == activeTab) scanPage();
+                if (tab.pendingAutoClick && view != null) {
+                    tab.pendingAutoClick = false;
+                    try { view.evaluateJavascript(Scripts.CLICK, null); } catch (Exception ignored) {}
+                }
                 refreshTabs();
                 HistoryStore.add(service, url, t);
             }
@@ -848,6 +1070,7 @@ public class FloatingWindow implements WindowMenu.Host {
 
             @Override
             public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
+                if (Prefs.stealthAds(service)) return routePopup(resultMsg);
                 WebView.WebViewTransport transport = (WebView.WebViewTransport) resultMsg.obj;
                 if (customView == null && tabs.size() < MAX_TABS) {
                     Tab nt = openNewTab(null);
@@ -981,6 +1204,107 @@ public class FloatingWindow implements WindowMenu.Host {
         });
     }
 
+    private WebResourceResponse blockedPage(String url) {
+        String html = "<!doctype html><html><head><meta charset=\"utf-8\">"
+                + "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
+                + "<style>body{margin:0;font-family:sans-serif;background:#16233a;color:#e8edf5;"
+                + "display:flex;align-items:center;justify-content:center;height:100vh;text-align:center}"
+                + "p{padding:24px;font-size:15px;line-height:1.7}small{opacity:.6;word-break:break-all}</style>"
+                + "</head><body><p>" + escapeHtml(service.getString(R.string.ad_page_blocked))
+                + "<br><small>" + escapeHtml(url) + "</small></p></body></html>";
+        return new WebResourceResponse("text/html", "utf-8",
+                new ByteArrayInputStream(html.getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+    }
+
+    private static String escapeHtml(String s) {
+        if (s == null) return "";
+        return s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\"", "&quot;");
+    }
+
+    /** Stealth mode: a neutral 200 so the page cannot tell the request was blocked; null lets ad scripts load. */
+    private WebResourceResponse stealthStub(String url) {
+        String lower = url.toLowerCase(java.util.Locale.US);
+        String path = lower;
+        int q = path.indexOf('?'); if (q >= 0) path = path.substring(0, q);
+        int h = path.indexOf('#'); if (h >= 0) path = path.substring(0, h);
+        // Let ad scripts load for real: detectors check that adsbygoogle and friends exist.
+        if (path.endsWith(".js") || path.contains("/js/") || path.contains("adsbygoogle") || path.contains("show_ads")) {
+            return null;
+        }
+        try {
+            if (path.endsWith(".png") || path.endsWith(".gif") || path.endsWith(".jpg")
+                    || path.endsWith(".jpeg") || path.endsWith(".webp")) {
+                byte[] px = android.util.Base64.decode(
+                        "R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7", android.util.Base64.DEFAULT);
+                return new WebResourceResponse("image/gif", "utf-8", new ByteArrayInputStream(px));
+            }
+            if (path.endsWith(".json") || lower.contains("json")) {
+                return new WebResourceResponse("application/json", "utf-8",
+                        new ByteArrayInputStream("{}".getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+            }
+            if (path.endsWith(".css")) {
+                return new WebResourceResponse("text/css", "utf-8", new ByteArrayInputStream(new byte[0]));
+            }
+            if (path.endsWith(".html") || path.endsWith(".htm")) {
+                return new WebResourceResponse("text/html", "utf-8",
+                        new ByteArrayInputStream("<!doctype html><html><body></body></html>".getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+            }
+            return new WebResourceResponse("text/plain", "utf-8", new ByteArrayInputStream(new byte[0]));
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private WebResourceResponse silentPage() {
+        return new WebResourceResponse("text/html", "utf-8", 200, "OK", null,
+                new ByteArrayInputStream("<!doctype html><html><body></body></html>".getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+    }
+
+    /** Stealth popups: a detached router WebView that drops ad popups, saves file links and opens real pages as tabs. */
+    private boolean routePopup(Message resultMsg) {
+        try {
+            final WebView router = new WebView(service);
+            WebSettings rs = router.getSettings();
+            rs.setJavaScriptEnabled(true);
+            rs.setDomStorageEnabled(true);
+            router.setWebViewClient(new WebViewClient() {
+                @Override
+                public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest request) {
+                    String u = request.getUrl() == null ? null : request.getUrl().toString();
+                    if (u != null) handlePopupUrl(u);
+                    return true;
+                }
+            });
+            router.setDownloadListener((url, ua, cd, mime, len) -> {
+                if (url != null) enqueueDownload(url, ua, cd, mime);
+            });
+            WebView.WebViewTransport transport = (WebView.WebViewTransport) resultMsg.obj;
+            transport.setWebView(router);
+            resultMsg.sendToTarget();
+            return true;
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private void handlePopupUrl(String u) {
+        if (u == null || u.isEmpty()) return;
+        if (AdBlocker.isBlockedNav(u)) {
+            AdBlocker.noteBlocked();
+            return;
+        }
+        if (DownloadHelper.isFileUrl(u)) {
+            startLinkDownload(u);
+            return;
+        }
+        String l = u.toLowerCase(java.util.Locale.US);
+        if (l.startsWith("http://") || l.startsWith("https://")) {
+            openNewTab(u);
+        } else {
+            LinkRouter.handle(service, null, u);
+        }
+    }
+
     private void exitFullscreen() {
         if (customView == null) return;
         try { ((FrameLayout) root).removeView(customView); } catch (Exception ignored) {}
@@ -1036,9 +1360,11 @@ public class FloatingWindow implements WindowMenu.Host {
             String type = DownloadNames.mimeFor(name, mimeType);
             String page = activeTab != null ? activeTab.url : null;
             String referer = page != null && page.startsWith("http") ? page : "";
+            if (activeTab != null) activeTab.lastDownloadUrl = url;
             Downloads.enqueue(service, url, userAgent, referer, name, type);
             Toast.makeText(service, service.getString(R.string.download_started) + ": " + name,
                     Toast.LENGTH_SHORT).show();
+            updateDownloadBar();
         } catch (Exception e) {
             Toast.makeText(service, R.string.download_failed, Toast.LENGTH_SHORT).show();
         }

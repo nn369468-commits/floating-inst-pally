@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Folders this app may hand to other apps through its file provider (content://com.pally.floatinginst.files/...). -->
+<paths>
+    <external-path name="downloads" path="Download/" />
+    <external-files-path name="app_downloads" path="downloads/" />
+    <files-path name="internal_downloads" path="downloads/" />
+    <cache-path name="cache" path="." />
+</paths>

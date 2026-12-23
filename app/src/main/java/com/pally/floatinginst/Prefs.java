@@ -65,6 +65,24 @@ public final class Prefs {
         AdBlocker.enabled = on;
     }
 
+    /** Keep web links inside the floating window instead of handing them to Chrome or another browser. */
+    public static boolean openInside(Context c) {
+        return sp(c).getBoolean("open_inside", true);
+    }
+
+    public static void setOpenInside(Context c, boolean on) {
+        sp(c).edit().putBoolean("open_inside", on).apply();
+    }
+
+    /** Hide the ad block from the sites that detect it: neutral stubs, no injected globals, popups neutralised natively. */
+    public static boolean stealthAds(Context c) {
+        return sp(c).getBoolean("stealth_ads", false);
+    }
+
+    public static void setStealthAds(Context c, boolean on) {
+        sp(c).edit().putBoolean("stealth_ads", on).apply();
+    }
+
     public static boolean dateFix(Context c) {
         return sp(c).getBoolean("date_fix", false);
     }

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="menu_open_inside">افتح الروابط جوه المتصفح</string>
+    <string name="open_inside_default">افتح الروابط جوه المتصفح</string>
+    <string name="open_inside_on">الروابط هتفتح جوه المتصفح</string>
+    <string name="open_inside_off">الروابط ممكن تفتح في تطبيقات تانية</string>
+    <string name="menu_adblock_count">حجب الإعلانات: مفعّل (اتحجب %1$d)</string>
+    <string name="ad_page_blocked">اتحجبت صفحة إعلان</string>
+    <string name="dl_actions_title">خيارات الملف</string>
+    <string name="dl_action_open">فتح بواسطة…</string>
+    <string name="dl_action_share">مشاركة</string>
+    <string name="dl_action_folder">افتح فولدر التحميلات</string>
+    <string name="dl_action_delete">حذف الملف</string>
+    <string name="dl_deleted">الملف اتحذف</string>
+    <string name="dl_delete_failed">مقدرناش نحذف الملف</string>
+    <string name="dl_delete_title">تحذف الملف ده؟</string>
+    <string name="dl_delete_msg">%1$s هيتشال من التنزيلات.</string>
+    <string name="dl_no_folder_app">مفيش تطبيق ملفات فتح فولدر التحميلات</string>
+    <string name="dl_file_missing">الملف مش موجود في التنزيلات</string>
+    <string name="menu_jump_download">قفز لوصلة التحميل</string>
+    <string name="dl_jump">قفز لوصلة التحميل</string>
+    <string name="dl_retry_last">إعادة آخر رابط</string>
+    <string name="dl_continue">كمّل التحميل</string>
+    <string name="dl_no_link_found">مفيش رابط تحميل مباشر واضح في الصفحة</string>
+    <string name="dl_pick_title">روابط التحميل في الصفحة</string>
+    <string name="dl_auto_click">بندوس زر التحميل…</string>
+    <string name="menu_stealth_ads">إخفاء حجب الإعلانات عن المواقع</string>
+    <string name="stealth_ads_default">إخفاء حجب الإعلانات عن المواقع</string>
+    <string name="stealth_on">حجب الإعلانات مخفي عن المواقع</string>
+    <string name="stealth_off">حجب الإعلانات ظاهر للمواقع</string>
+</resources>

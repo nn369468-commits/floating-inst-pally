@@ -8,7 +8,70 @@ in, with its own tabs, drag and resize, maximize and a download manager.
 - no third-party dependencies (Android framework only)
 
 Built by GitHub Actions: `.github/workflows/build.yml` runs `gradle assembleDebug` on JDK 17 with
-Gradle 8.7 and publishes `floating-inst-pally.apk` on the `v1.0.0` release.
+Gradle 8.7 and publishes `floating-inst-pally-v<version>.apk` on the matching release.
 
 This repository is an independent reimplementation for side-by-side installation; it does not
 touch the older `floating-inst` repository.
+
+## Version log
+
+- **v1.2.1 (versionCode 4)**
+  - **Open links inside the browser** (default on; window menu «افتح الروابط جوه المتصفح» and
+    Settings): `intent://` links carrying an http(s) address (Chrome Custom Tabs, "open in app"
+    banners, ad redirects), `googlechrome://` / `googlechromes://` / `microsoft-edge:` links and
+    `browser_fallback_url` all load in the floating window instead of leaving the app. `chrome://`
+    style internals are refused with a message instead of handing off to Chrome. `tel:`, `mailto:`,
+    `whatsapp:`, `market:` and other app links keep opening their own app. Turning the switch off
+    restores the old behaviour.
+  - **Chooser option**: the main activity keeps its `ACTION_VIEW` + `DEFAULT` + `BROWSABLE`
+    intent-filter for `http` and `https` (exported), so Floating Inst. appears in Android's
+    "open with" list next to the big browsers.
+  - **Downloads control**: tapping a finished download opens its options — open with the system
+    chooser, share, open the Downloads folder, or delete the file. Added a framework-only file
+    provider (`FileShareProvider`, `content://com.pally.floatinginst.files/...`) declared with
+    `res/xml/file_paths.xml` covering the public Download folder, the app download folder and the
+    internal fallback. The `فتح` button and the folder icon on a finished row are wired to the same
+    actions; pause / resume / cancel / retry are unchanged.
+  - **Ad handling**: bigger host list (video, mobile and regional ad networks), ad-shaped URL path
+    checks for subresources, ad redirects and click-throughs blocked on the main page, an injected
+    `window.open` shim that drops popups to ad hosts, and a live count of blocked items in the ad
+    block row of the menu. The on/off toggle is unchanged.
+  - **Download-path helper** (from the owner's VexFile example link): every tab keeps its hop
+    chain; a page is flagged as a download gateway when it carries a file link (extension / data-*
+    / onclick / script URL / meta refresh), or a download button with a countdown / skip text.
+    A bar appears with «قفز لوصلة التحميل» (jump — scans the page and hands the best file URL straight
+    to the downloader, or lists the candidates), «كمّل التحميل» (goes back to the gateway page and
+    presses its download button again — for the tap-download-several-times loop), and «إعادة آخر
+    رابط» (retry from the last real link). window.open and file-anchor clicks become downloads
+    instead of following the ad page; popups fired without a tap are dropped.
+  - **Stealth ad block** «إخفاء حجب الإعلانات عن المواقع» (menu + Settings, off by default): blocked
+    subresources answer with quiet 200 stubs (1px image, empty css, empty js) instead of errors,
+    ad scripts are allowed to load so adsbygoogle and detectors still see them, no window.open
+    override or PallyJs globals are injected, ad-host navigations get a blank page with no
+    "blocked" text, "disable your adblock" banners are hidden, and popups are routed through a
+    detached WebView that drops ad hops and turns file links into downloads.
+
+- **v1.2.0 (versionCode 3)** — full v1.3.0 feature set in Pally's navy and coral design: rounded
+  window frame, pill address bar, chip tabs, card menu, restyled settings / downloads / history /
+  bookmarks / quick links / open windows screens.
+- **v1.1.0 (versionCode 2)** — v1.3.0 sources ported to `com.pally.floatinginst`.
+- **v1.0.0 (versionCode 1)** — first independent build.
+
+## Features kept from v1.3.0
+
+8 floating windows (cascade), up to 10 tabs per window with the «+» left of the title bar, an
+address bar that takes a URL or search words, back / forward / reload / stop, one shared session and
+cookie jar, `window.open` and `target=_blank` as a tab inside the same window, typing inside the
+window without reloading, country lists / date and time pickers / file chooser inside the window,
+desktop mode, the download manager (name, progress, pause / resume / cancel / retry, clear errors),
+history and clearing it, settings, quick links, bookmarks, ad block, page translate, new window,
+open windows, the date and menu fix, and the shrink button.
+
+## Permissions
+
+- `SYSTEM_ALERT_WINDOW` — draw the floating windows over other apps
+- `INTERNET`, `ACCESS_NETWORK_STATE` — load pages
+- `POST_NOTIFICATIONS` — the foreground service and download notifications
+- `WRITE_EXTERNAL_STORAGE` (API 28 and below only) — save into the public Downloads folder
+- `FOREGROUND_SERVICE`, `FOREGROUND_SERVICE_SPECIAL_USE`, `FOREGROUND_SERVICE_DATA_SYNC`
+- `CAMERA`, `RECORD_AUDIO`, `ACCESS_FINE_LOCATION` — only prompted by a site that asks

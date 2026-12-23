@@ -188,8 +188,9 @@ final class DownloadsDialog {
                         ctx.getColor(R.color.text_dim), () -> Downloads.remove(ctx, id)));
                 break;
             case DownloadItem.DONE:
+                bottom.addView(actionText(ctx.getString(R.string.dl_open), () -> DownloadActions.open(ctx, d)));
                 bottom.addView(UiKit.iconButton(ctx, R.drawable.ic_folder, 15,
-                        ctx.getColor(R.color.text), () -> openFile(d)));
+                        ctx.getColor(R.color.text), () -> DownloadActions.openFolder(ctx, d)));
                 bottom.addView(UiKit.iconButton(ctx, R.drawable.ic_erase, 15,
                         ctx.getColor(R.color.text_dim), () -> Downloads.remove(ctx, id)));
                 break;
@@ -201,6 +202,9 @@ final class DownloadsDialog {
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         clp.bottomMargin = dp(8);
         card.setLayoutParams(clp);
+        if (DownloadItem.DONE.equals(d.state)) {
+            card.setOnClickListener(v -> DownloadActions.show(ctx, d));
+        }
         return card;
     }
 
@@ -210,20 +214,5 @@ final class DownloadsDialog {
         t.setPadding(dp(10), dp(6), dp(10), dp(6));
         t.setOnClickListener(v -> click.run());
         return t;
-    }
-
-    private void openFile(DownloadItem d) {
-        try {
-            if (d.savedUri.startsWith("content:")) {
-                Intent i = new Intent(Intent.ACTION_VIEW);
-                i.setDataAndType(Uri.parse(d.savedUri), d.mime);
-                i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_GRANT_READ_URI_PERMISSION);
-                ctx.startActivity(i);
-            } else {
-                Toast.makeText(ctx, ctx.getString(R.string.dl_saved_in, d.name), Toast.LENGTH_LONG).show();
-            }
-        } catch (Exception e) {
-            Toast.makeText(ctx, R.string.dl_no_app, Toast.LENGTH_LONG).show();
-        }
     }
 }

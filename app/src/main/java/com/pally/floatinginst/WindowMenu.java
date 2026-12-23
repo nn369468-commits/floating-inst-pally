@@ -3,6 +3,7 @@ package com.pally.floatinginst;
 import android.content.Context;
 import android.graphics.Typeface;
 import android.view.Gravity;
+import android.view.View;
 import android.view.ViewGroup;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
@@ -21,6 +22,12 @@ final class WindowMenu {
         void setDesktop(boolean on);
         boolean adBlock();
         void setAdBlock(boolean on);
+        int blockedCount();
+        boolean openInside();
+        void setOpenInside(boolean on);
+        void jumpToDownload();
+        boolean stealthAds();
+        void setStealthAds(boolean on);
         void showHistory();
         void clearHistory();
         void openSettings();
@@ -59,6 +66,19 @@ final class WindowMenu {
         body.addView(UiKit.menuRow(c, R.drawable.ic_translate, c.getString(R.string.menu_translate), null,
                 () -> { sheet.dismiss(); host.translate(); }));
 
+        final ImageView insideCheck = UiKit.checkMark(c);
+        UiKit.checked(insideCheck, host.openInside());
+        body.addView(UiKit.menuRow(c, R.drawable.ic_download, c.getString(R.string.menu_jump_download), null,
+                () -> { sheet.dismiss(); host.jumpToDownload(); }));
+
+        body.addView(UiKit.menuRow(c, R.drawable.ic_globe, c.getString(R.string.menu_open_inside), insideCheck,
+                () -> {
+                    boolean on = !host.openInside();
+                    host.setOpenInside(on);
+                    UiKit.checked(insideCheck, on);
+                    host.toastMsg(on ? R.string.open_inside_on : R.string.open_inside_off);
+                }));
+
         final ImageView desktopCheck = UiKit.checkMark(c);
         UiKit.checked(desktopCheck, host.desktop());
         body.addView(UiKit.menuRow(c, R.drawable.ic_desktop, c.getString(R.string.menu_desktop), desktopCheck,
@@ -71,12 +91,25 @@ final class WindowMenu {
 
         final ImageView adCheck = UiKit.checkMark(c);
         UiKit.checked(adCheck, host.adBlock());
-        body.addView(UiKit.menuRow(c, R.drawable.ic_shield, c.getString(R.string.adblock_default), adCheck,
+        final View[] adRow = new View[1];
+        adRow[0] = UiKit.menuRow(c, R.drawable.ic_shield, adLabel(c, host), adCheck,
                 () -> {
                     boolean on = !host.adBlock();
                     host.setAdBlock(on);
                     UiKit.checked(adCheck, on);
+                    relabel(adRow[0], adLabel(c, host));
                     host.toastMsg(on ? R.string.adblock_on : R.string.adblock_off);
+                });
+        body.addView(adRow[0]);
+
+        final ImageView stealthCheck = UiKit.checkMark(c);
+        UiKit.checked(stealthCheck, host.stealthAds());
+        body.addView(UiKit.menuRow(c, R.drawable.ic_shield, c.getString(R.string.menu_stealth_ads), stealthCheck,
+                () -> {
+                    boolean on = !host.stealthAds();
+                    host.setStealthAds(on);
+                    UiKit.checked(stealthCheck, on);
+                    host.toastMsg(on ? R.string.stealth_on : R.string.stealth_off);
                 }));
 
         final ImageView fixCheck = UiKit.checkMark(c);
@@ -116,6 +149,27 @@ final class WindowMenu {
                 () -> { sheet.dismiss(); host.clearHistory(); }));
 
         body.addView(footer(c));
+    }
+
+    /** The ad-block row label carries the blocked count while it is on. */
+    private static String adLabel(Context c, Host host) {
+        if (!host.adBlock()) return c.getString(R.string.menu_adblock_off);
+        return c.getString(R.string.menu_adblock_count, host.blockedCount());
+    }
+
+    private static void relabel(View row, String text) {
+        try {
+            if (row instanceof LinearLayout) {
+                LinearLayout ll = (LinearLayout) row;
+                for (int i = 0; i < ll.getChildCount(); i++) {
+                    View ch = ll.getChildAt(i);
+                    if (ch instanceof TextView) {
+                        ((TextView) ch).setText(text);
+                        break;
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
     }
 
     private static LinearLayout header(Context c) {

@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="menu_open_inside">Open links inside the browser</string>
+    <string name="open_inside_default">Open links inside the browser</string>
+    <string name="open_inside_on">Links open inside the browser</string>
+    <string name="open_inside_off">Links can open in other apps</string>
+    <string name="menu_adblock_count">Block ads: on (%1$d blocked)</string>
+    <string name="ad_page_blocked">Blocked an ad page</string>
+    <string name="dl_actions_title">File options</string>
+    <string name="dl_action_open">Open with…</string>
+    <string name="dl_action_share">Share</string>
+    <string name="dl_action_folder">Open Downloads folder</string>
+    <string name="dl_action_delete">Delete file</string>
+    <string name="dl_deleted">File deleted</string>
+    <string name="dl_delete_failed">Couldn\'t delete the file</string>
+    <string name="dl_delete_title">Delete this file?</string>
+    <string name="dl_delete_msg">%1$s will be removed from Downloads.</string>
+    <string name="dl_no_folder_app">No file app opened the Downloads folder</string>
+    <string name="dl_file_missing">The file is no longer in Downloads</string>
+    <string name="menu_jump_download">Jump to download link</string>
+    <string name="dl_jump">Jump to download link</string>
+    <string name="dl_retry_last">Retry last link</string>
+    <string name="dl_continue">Continue download</string>
+    <string name="dl_no_link_found">No direct download link found on this page</string>
+    <string name="dl_pick_title">Download links on this page</string>
+    <string name="dl_auto_click">Pressing the download button…</string>
+    <string name="menu_stealth_ads">Hide ad block from sites</string>
+    <string name="stealth_ads_default">Hide ad block from sites</string>
+    <string name="stealth_on">Ad block hidden from sites</string>
+    <string name="stealth_off">Ad block visible to sites</string>
+</resources>

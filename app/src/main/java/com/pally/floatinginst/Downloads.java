@@ -202,6 +202,53 @@ final class Downloads {
             f.delete(); } catch (Exception ignored) {}
     }
 
+    /** A readable content URI for a finished download: the MediaStore row, or the file provider for a plain path. */
+    static Uri uriFor(Context ctx, DownloadItem d) {
+        if (d == null || d.savedUri == null || d.savedUri.isEmpty()) return null;
+        try {
+            if (d.savedUri.startsWith("content:")) return Uri.parse(d.savedUri);
+            String path = d.savedUri.startsWith("file:") ? Uri.parse(d.savedUri).getPath() : d.savedUri;
+            if (path == null || path.isEmpty()) return null;
+            return FileShareProvider.getUriForFile(ctx, new File(path));
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /** Deletes the saved file and its row. Returns false when the file could not be removed. */
+    static boolean deleteFile(Context ctx, long id) {
+        synchronized (LOCK) {
+            init(ctx);
+            DownloadItem d = find(id);
+            if (d == null) return false;
+            String uri = d.savedUri == null ? "" : d.savedUri;
+            boolean removed = false;
+            if (uri.isEmpty()) {
+                removed = true;
+            } else if (uri.startsWith("content:")) {
+                try {
+                    app.getContentResolver().delete(Uri.parse(uri), null, null);
+                    removed = true;
+                } catch (Exception e) {
+                    removed = false;
+                }
+            } else {
+                String path = uri.startsWith("file:") ? Uri.parse(uri).getPath() : uri;
+                try {
+                    File f = new File(path == null ? "" : path);
+                    removed = !f.exists() || f.delete();
+                } catch (Exception e) {
+                    removed = false;
+                }
+            }
+            if (!removed) return false;
+            items.remove(d);
+            deletePart(d);
+            save(true);
+            return true;
+        }
+    }
+
     // ---------- worker ----------
 
     private static void start(long id, boolean resume) {
