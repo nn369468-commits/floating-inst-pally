@@ -59,16 +59,9 @@ final class DefaultBrowser {
                 }
             } catch (Exception ignored) {}
             try {
-                Intent i = new Intent(Settings.ACTION_MANAGE_DEFAULT_APPS);
-                i.putExtra(Settings.EXTRA_APP_PACKAGE, a.getPackageName());
-                a.startActivity(i);
+                a.startActivity(new Intent(Settings.ACTION_MANAGE_DEFAULT_APPS_SETTINGS));
                 return true;
-            } catch (Exception ignored) {
-                try {
-                    a.startActivity(new Intent(Settings.ACTION_MANAGE_DEFAULT_APPS));
-                    return true;
-                } catch (Exception ignored2) {}
-            }
+            } catch (Exception ignored) {}
         }
         try {
             Intent view = new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com/"));
