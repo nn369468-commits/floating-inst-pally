@@ -15,6 +15,12 @@ touch the older `floating-inst` repository.
 
 ## Version log
 
+- **v1.2.6 (versionCode 9)** — no white flash.
+  - **Cause**: tapping a link from another app launched `MainActivity` (singleTask, light window background), which drew its light window for a moment before starting the floating service and finishing.
+  - **Trampoline**: `ACTION_VIEW` (http/https) and `ACTION_WEB_SEARCH` moved from `MainActivity` to a new exported, invisible `OpenLinkActivity` with a transparent theme (no layout, no animation, no preview, transparent splash on Android 12+), its own task affinity and no recents entry, so the main task never comes to the front. It starts `FloatingService` with the URL and finishes immediately. Without overlay permission it falls back to the home screen with the permission card, as before. `MainActivity`'s launcher filter is unchanged; the browser-role qualifier stays on the trampoline's VIEW filter.
+  - **Navy until the page paints**: the floating window root and its page container use a rounded navy `#0E1B2A` background, and each new WebView starts navy (`onPageStarted` resets it to navy); after the page finishes it returns to the normal white page background. A load never flashes white.
+  - Nothing from v1.2.5 changed: default-browser button/status, link fallback when Chrome is frozen, downloads, settings, ad block and popup policy are intact.
+
 - **v1.2.5 (versionCode 8)** — default browser.
   - **«اجعل Floating Inst. هو المتصفح الافتراضي» button** on the home screen and in Settings.
     On Android 10+ it opens the system's browser-role request (`RoleManager.ROLE_BROWSER`), with

@@ -60,6 +60,9 @@ public class FloatingWindow implements WindowMenu.Host {
     private final View titleBar;
     private WebView web;
     private static final int MAX_TABS = 10;
+    /** Dark navy shown in the page area until the page paints, so no load flashes white. */
+    private static final int LOADING_BG = 0xFF0E1B2A;
+    private static final int PAGE_BG = 0xFFFFFFFF;
     private final ArrayList<Tab> tabs = new ArrayList<>();
     private Tab activeTab;
     private final FrameLayout webContainer;
@@ -118,6 +121,7 @@ public class FloatingWindow implements WindowMenu.Host {
         narrowLimit = dp(240);
 
         root = LayoutInflater.from(service).inflate(R.layout.floating_window, null, false);
+        root.setBackgroundResource(R.drawable.bg_loading);
         windowBody = root.findViewById(R.id.windowBody);
         contentArea = root.findViewById(R.id.contentArea);
         grip = root.findViewById(R.id.grip);
@@ -131,6 +135,7 @@ public class FloatingWindow implements WindowMenu.Host {
         ImageButton btnClose = root.findViewById(R.id.btnClose);
         ImageButton btnGo = root.findViewById(R.id.btnGo);
         webContainer = root.findViewById(R.id.webContainer);
+        webContainer.setBackgroundColor(LOADING_BG);
         tabStrip = root.findViewById(R.id.tabStrip);
         tabScroll = root.findViewById(R.id.tabScroll);
         TextView btnNewTab = root.findViewById(R.id.btnNewTab);
@@ -218,6 +223,7 @@ public class FloatingWindow implements WindowMenu.Host {
     private Tab createTab() {
         Tab t = new Tab();
         t.web = new WebView(service);
+        t.web.setBackgroundColor(LOADING_BG);
         t.desktop = Prefs.desktopDefault(service);
         t.web.setOnTouchListener(activateListener);
         configureWebView(t);
@@ -814,6 +820,7 @@ public class FloatingWindow implements WindowMenu.Host {
 
             @Override
             public void onPageStarted(WebView view, String url, Bitmap fav) {
+                view.setBackgroundColor(LOADING_BG);
                 if (tab.popup && AdBlocker.isBlocked(url)) {
                     try { view.stopLoading(); } catch (Exception ignored) {}
                     root.post(() -> closePopupTab(tab));
@@ -850,6 +857,7 @@ public class FloatingWindow implements WindowMenu.Host {
 
             @Override
             public void onPageFinished(WebView view, String url) {
+                view.setBackgroundColor(PAGE_BG);
                 if (url != null) tab.url = url;
                 String t = view.getTitle();
                 if (t != null && !t.isEmpty()) tab.title = t;
