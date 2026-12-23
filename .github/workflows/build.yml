@@ -1,6 +1,8 @@
 name: Build APK
 
 on:
+  push:
+    branches: [ main ]
   workflow_dispatch:
 
 permissions:
@@ -18,6 +20,25 @@ jobs:
           distribution: temurin
           java-version: '17'
 
+      - name: Ensure a stable debug keystore
+        run: |
+          set -euo pipefail
+          if [ ! -f keystore/debug.keystore ]; then
+            mkdir -p keystore
+            keytool -genkeypair -v \
+              -keystore keystore/debug.keystore \
+              -storetype JKS \
+              -storepass android -keypass android \
+              -alias androiddebugkey \
+              -keyalg RSA -keysize 2048 -validity 10950 \
+              -dname "CN=Android Debug,O=Android,C=US"
+            git config user.name "floating-inst-bot"
+            git config user.email "floating-inst-bot@users.noreply.github.com"
+            git add keystore/debug.keystore
+            git commit -m "add a committed debug keystore so updates install in place"
+            git push
+          fi
+
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
@@ -25,3 +46,32 @@ jobs:
 
       - name: Build debug APK
         run: gradle assembleDebug --no-daemon --stacktrace
+
+      - name: Copy APK to a friendly name
+        run: cp app/build/outputs/apk/debug/app-debug.apk floating-inst-pally-v1.2.3.apk
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: floating-inst-pally-v1.2.3
+          path: app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Publish release
+        if: success()
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.2.3
+          name: "Floating Inst. v1.2.3 — تحكم في التحميل"
+          body: |
+            Floating Inst. v1.2.3 — download control and a full settings screen, on top of v1.2.2.
+
+            - Confirm before download: a sheet with the file name, size (or «غير معروف»), site and two buttons «تحميل» / «إلغاء». New setting «اسأل قبل التحميل» (on by default) in the menu and Settings.
+            - Downloads are system-managed via Android DownloadManager and keep going when the floating window closes, the window service stops or the activity is destroyed; the system notification shows real progress with the file name.
+            - In-app downloads screen and the menu sheet: name, progress bar and percent, downloaded/total size, states شغال / متوقف / مكتمل / فشل, and controls: إيقاف مؤقت / استكمال / إلغاء / إعادة المحاولة, plus the finished-file actions (فتح بواسطة، مشاركة، فتح فولدر التحميلات، حذف). Live refresh. DownloadManager has no public pause: pause stops the system download and resume starts it again from the start.
+            - Opening a finished file/installer (or any external-app link) folds the floating windows into their title bars first so the opened app is visible; they stay minimised until you expand them.
+            - Settings screen expanded (gear on the home screen + window menu): ask-before-download, open links inside, popup policy, desktop/date-fix defaults, ad block and host list, translate target, theme, new-window size, window opacity, quick links, downloads folder, clear history/bookmarks/cache, about/version. Defaults unchanged from v1.2.2.
+            - Ad blocking, popup policy, link routing and the design from v1.2.2 are unchanged.
+
+            Package com.pally.floatinginst - versionCode 6 - versionName 1.2.3 - installs over 1.2.2 with the same key.
+          files: floating-inst-pally-v1.2.3.apk
+          make_latest: true
