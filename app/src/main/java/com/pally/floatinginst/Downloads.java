@@ -204,8 +204,6 @@ final class Downloads {
             case DownloadManager.ERROR_CANNOT_RESUME: return app.getString(R.string.dl_cant_resume);
             case DownloadManager.ERROR_FILE_ERROR: return app.getString(R.string.dl_hint_storage);
             case DownloadManager.ERROR_UNKNOWN:
-            case DownloadManager.ERROR_TIMEOUT:
-            case DownloadManager.ERROR_CONNECT:
             case DownloadManager.ERROR_HTTP_DATA_ERROR:
             case DownloadManager.ERROR_UNHANDLED_HTTP_CODE:
                 return app.getString(R.string.dl_hint_network);
