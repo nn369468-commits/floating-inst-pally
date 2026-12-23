@@ -56,6 +56,11 @@
             android:label="@string/settings_title" />
 
         <activity
+            android:name=".DownloadsActivity"
+            android:exported="false"
+            android:label="@string/menu_downloads" />
+
+        <activity
             android:name=".FilePickerActivity"
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:excludeFromRecents="true"
@@ -84,6 +89,15 @@
             android:name=".DownloadService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
+
+        <receiver
+            android:name=".DownloadReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.DOWNLOAD_COMPLETE" />
+                <action android:name="android.intent.action.DOWNLOAD_NOTIFICATION_CLICKED" />
+            </intent-filter>
+        </receiver>
 
         <provider
             android:name=".FileShareProvider"

@@ -1,33 +1,23 @@
 package com.pally.floatinginst;
 
-import android.content.ContentResolver;
-import android.content.ContentValues;
+import android.app.DownloadManager;
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.database.Cursor;
 import android.net.Uri;
-import android.os.Build;
 import android.os.Environment;
-import android.provider.MediaStore;
 import android.webkit.CookieManager;
 
 import org.json.JSONArray;
 
 import java.io.File;
-import java.io.FileInputStream;
-import java.io.FileOutputStream;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
 
 /**
- * App-owned download manager: queue, pause/resume (HTTP Range, see DownloadCore), cancel (row kept),
- * restart-from-zero, and a persisted list of the last 50 downloads. Replaces DownloadManager for
- * downloads started from the browser windows.
+ * App-facing download list over Android's system DownloadManager. Downloads are enqueued in the
+ * system service, so they keep going when the floating window closes, when FloatingService stops
+ * or when this app's process is gone; the system notification shows their real progress.
  */
 final class Downloads {
     private static final String PREF = "downloads";
@@ -36,19 +26,22 @@ final class Downloads {
 
     private static final Object LOCK = new Object();
     private static final List<DownloadItem> items = new ArrayList<>();
-    private static final Map<Long, DownloadCore.Control> controls = new HashMap<>();
-    private static final ExecutorService pool = Executors.newFixedThreadPool(3);
     private static Context app;
     private static boolean loaded = false;
     private static long lastSave = 0;
 
     private Downloads() {}
 
+    private static DownloadManager dm() {
+        return (DownloadManager) app.getSystemService(Context.DOWNLOAD_SERVICE);
+    }
+
     // ---------- list ----------
 
     static List<DownloadItem> list(Context ctx) {
         synchronized (LOCK) {
             init(ctx);
+            syncAllLocked();
             List<DownloadItem> out = new ArrayList<>();
             for (DownloadItem d : items) out.add(d.copy());
             return out;
@@ -58,8 +51,18 @@ final class Downloads {
     static boolean hasActive(Context ctx) {
         synchronized (LOCK) {
             init(ctx);
+            syncAllLocked();
             for (DownloadItem d : items) if (d.active()) return true;
             return false;
+        }
+    }
+
+    /** Refresh every saved row from the system DownloadManager. */
+    static void syncFromSystem(Context ctx) {
+        synchronized (LOCK) {
+            init(ctx);
+            syncAllLocked();
+            save(true);
         }
     }
 
@@ -71,19 +74,22 @@ final class Downloads {
             JSONArray a = new JSONArray(prefs().getString(KEY, "[]"));
             for (int i = 0; i < a.length(); i++) items.add(DownloadItem.fromJson(a.getJSONObject(i)));
         } catch (Exception ignored) {}
-        // A process restart interrupts running transfers: they come back as paused with their partial file.
+        // Anything still marked active without a mirrored system download is left over from the
+        // old in-process transfer and can only be restarted.
         for (DownloadItem d : items) {
-            if (d.active()) {
+            if (d.active() && d.dmId == 0) {
                 d.state = DownloadItem.PAUSED;
                 d.message = app.getString(R.string.dl_interrupted);
-                File p = partFile(d);
-                d.done = p.exists() ? p.length() : 0;
             }
         }
+        try { app.stopService(new android.content.Intent(app, DownloadService.class)); } catch (Exception ignored) {}
+        syncAllLocked();
         save(true);
     }
 
-    private static SharedPreferences prefs() { return app.getSharedPreferences(PREF, Context.MODE_PRIVATE); }
+    private static SharedPreferences prefs() {
+        return app.getSharedPreferences(PREF, Context.MODE_PRIVATE);
+    }
 
     private static void save(boolean force) {
         long now = System.currentTimeMillis();
@@ -101,12 +107,116 @@ final class Downloads {
         return null;
     }
 
-    static File partFile(DownloadItem d) {
-        File dir = app.getExternalFilesDir("downloads");
-        if (dir == null) dir = new File(app.getFilesDir(), "downloads");
-        //noinspection ResultOfMethodCallIgnored
-        dir.mkdirs();
-        return new File(dir, d.id + ".part");
+    // ---------- system sync ----------
+
+    private static void syncAllLocked() {
+        DownloadManager m = dm();
+        if (m == null) return;
+        boolean changed = false;
+        for (DownloadItem d : items) {
+            if (d.dmId == 0) continue;
+            if (DownloadItem.DONE.equals(d.state) || DownloadItem.CANCELLED.equals(d.state)) continue;
+            if (syncOneLocked(m, d)) changed = true;
+        }
+        if (changed) save(false);
+    }
+
+    private static boolean syncOneLocked(DownloadManager m, DownloadItem d) {
+        Cursor c = null;
+        try {
+            c = m.query(new DownloadManager.Query().setFilterById(d.dmId));
+            if (c == null) return false;
+            if (!c.moveToFirst()) {
+                if (d.active()) {
+                    d.state = DownloadItem.FAILED;
+                    d.message = app.getString(R.string.dl_hint_missing);
+                    d.dmId = 0;
+                    return true;
+                }
+                return false;
+            }
+            int status = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_STATUS));
+            long done = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_BYTES_DOWNLOADED_SO_FAR));
+            long total = c.getLong(c.getColumnIndexOrThrow(DownloadManager.COLUMN_TOTAL_SIZE_BYTES));
+            String before = d.state + "/" + d.done + "/" + d.total + "/" + d.message + "/" + d.savedUri;
+            if (total >= 0) d.total = total;
+            if (done >= 0) d.done = done;
+            switch (status) {
+                case DownloadManager.STATUS_PENDING:
+                    d.state = DownloadItem.QUEUED;
+                    d.message = "";
+                    break;
+                case DownloadManager.STATUS_RUNNING:
+                    d.state = DownloadItem.RUNNING;
+                    d.message = "";
+                    break;
+                case DownloadManager.STATUS_PAUSED:
+                    d.state = DownloadItem.PAUSED;
+                    d.message = app.getString(R.string.dl_paused_by_system);
+                    break;
+                case DownloadManager.STATUS_SUCCESSFUL:
+                    d.state = DownloadItem.DONE;
+                    d.message = "";
+                    if (d.total <= 0) d.total = d.done;
+                    d.done = d.total;
+                    String uri = resolveSavedUri(m, c, d);
+                    if (uri != null && !uri.isEmpty()) d.savedUri = uri;
+                    break;
+                case DownloadManager.STATUS_FAILED:
+                    d.state = DownloadItem.FAILED;
+                    d.message = failureMessage(c);
+                    break;
+                default:
+                    break;
+            }
+            String after = d.state + "/" + d.done + "/" + d.total + "/" + d.message + "/" + d.savedUri;
+            return !before.equals(after);
+        } catch (Exception ignored) {
+            return false;
+        } finally {
+            if (c != null) try { c.close(); } catch (Exception ignored) {}
+        }
+    }
+
+    private static String resolveSavedUri(DownloadManager m, Cursor c, DownloadItem d) {
+        try {
+            int idx = c.getColumnIndex(DownloadManager.COLUMN_LOCAL_URI);
+            String local = idx >= 0 ? c.getString(idx) : null;
+            if (local != null && !local.isEmpty()) return local;
+        } catch (Exception ignored) {}
+        try {
+            Uri u = m.getUriForDownloadedFile(d.dmId);
+            if (u != null) return u.toString();
+        } catch (Exception ignored) {}
+        try {
+            File f = new File(Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS), d.name);
+            if (f.exists()) return f.getAbsolutePath();
+        } catch (Exception ignored) {}
+        return "";
+    }
+
+    private static String failureMessage(Cursor c) {
+        int reason = c.getInt(c.getColumnIndexOrThrow(DownloadManager.COLUMN_REASON));
+        switch (reason) {
+            case DownloadManager.ERROR_INSUFFICIENT_SPACE: return app.getString(R.string.dl_hint_space);
+            case DownloadManager.ERROR_DEVICE_NOT_FOUND: return app.getString(R.string.dl_hint_storage);
+            case DownloadManager.ERROR_FILE_ALREADY_EXISTS: return app.getString(R.string.dl_file_exists);
+            case DownloadManager.ERROR_CANNOT_RESUME: return app.getString(R.string.dl_cant_resume);
+            case DownloadManager.ERROR_FILE_ERROR: return app.getString(R.string.dl_hint_storage);
+            case DownloadManager.ERROR_UNKNOWN:
+            case DownloadManager.ERROR_TIMEOUT:
+            case DownloadManager.ERROR_CONNECT:
+            case DownloadManager.ERROR_HTTP_DATA_ERROR:
+            case DownloadManager.ERROR_UNHANDLED_HTTP_CODE:
+                return app.getString(R.string.dl_hint_network);
+            default:
+                if (reason >= 400 && reason <= 599) {
+                    String hint = (reason == 401 || reason == 403) ? app.getString(R.string.dl_hint_denied)
+                            : (reason == 404 || reason == 410) ? app.getString(R.string.dl_hint_missing) : "";
+                    return "HTTP " + reason + (hint.isEmpty() ? "" : " - " + hint);
+                }
+                return app.getString(R.string.dl_st_failed) + " (" + reason + ")";
+        }
     }
 
     // ---------- actions ----------
@@ -116,93 +226,204 @@ final class Downloads {
         synchronized (LOCK) {
             init(ctx);
             d.id = System.currentTimeMillis() * 1000 + (long) (Math.random() * 1000);
-            d.url = url; d.userAgent = userAgent == null ? "" : userAgent; d.referer = referer == null ? "" : referer;
-            d.name = name; d.mime = mime; d.time = System.currentTimeMillis();
+            d.url = url;
+            d.userAgent = userAgent == null ? "" : userAgent;
+            d.referer = referer == null ? "" : referer;
+            d.name = name;
+            d.mime = mime;
+            d.time = System.currentTimeMillis();
             items.add(0, d);
             trim();
             save(true);
         }
-        start(d.id, false);
+        start(ctx, d.id);
         return d.id;
     }
 
     private static void trim() {
         while (items.size() > MAX_ROWS) {
             int idx = -1;
-            for (int i = items.size() - 1; i >= 0; i--) if (!items.get(i).active()) { idx = i; break; }
+            for (int i = items.size() - 1; i >= 0; i--) {
+                DownloadItem it = items.get(i);
+                if (!it.active() && !DownloadItem.DONE.equals(it.state)) { idx = i; break; }
+            }
             if (idx < 0) return;
-            deletePart(items.remove(idx));
+            items.remove(idx);
         }
     }
 
-    /** Resume from the saved byte count; the server must prove the file is unchanged or the row asks for a choice. */
-    static void resume(Context ctx, long id) {
-        synchronized (LOCK) { init(ctx); }
-        start(id, true);
+    private static void start(Context ctx, long id) {
+        synchronized (LOCK) {
+            init(ctx);
+            DownloadItem d = find(id);
+            if (d == null || d.dmId != 0) return;
+            DownloadManager m = dm();
+            if (m == null) {
+                d.state = DownloadItem.FAILED;
+                d.message = ctx.getString(R.string.dl_hint_storage);
+                save(true);
+                return;
+            }
+            try {
+                DownloadManager.Request req = new DownloadManager.Request(Uri.parse(d.url));
+                String name = uniqueName(d.name);
+                d.name = name;
+                req.setTitle(name);
+                req.setMimeType(d.mime);
+                String host = Uri.parse(d.url).getHost();
+                req.setDescription(host == null ? "" : host);
+                if (!d.userAgent.isEmpty()) req.addRequestHeader("User-Agent", d.userAgent);
+                if (!d.referer.isEmpty()) req.addRequestHeader("Referer", d.referer);
+                try {
+                    String ck = CookieManager.getInstance().getCookie(d.url);
+                    if (ck != null && !ck.isEmpty()) req.addRequestHeader("Cookie", ck);
+                } catch (Exception ignored) {}
+                req.setAllowedOverMetered(true);
+                req.setAllowedOverRoaming(true);
+                req.setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED);
+                req.setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, name);
+                long dmId = m.enqueue(req);
+                d.dmId = dmId;
+                d.state = DownloadItem.QUEUED;
+                d.message = "";
+                d.done = 0;
+                d.total = -1;
+                d.savedUri = "";
+            } catch (Exception e) {
+                d.state = DownloadItem.FAILED;
+                d.message = e.getClass().getSimpleName()
+                        + (e.getMessage() != null ? ": " + e.getMessage() : "");
+                d.dmId = 0;
+            }
+            save(true);
+        }
     }
 
-    /** Start again from zero. This is the only action that discards a partial file besides cancel. */
+    private static String uniqueName(String name) {
+        try {
+            File dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
+            File f = new File(dir, name);
+            if (!f.exists()) return name;
+            int dot = name.lastIndexOf('.');
+            String base = dot > 0 ? name.substring(0, dot) : name;
+            String ext = dot > 0 ? name.substring(dot) : "";
+            for (int i = 1; i < 1000; i++) {
+                String candidate = base + " (" + i + ")" + ext;
+                if (!new File(dir, candidate).exists()) return candidate;
+            }
+        } catch (Exception ignored) {}
+        return name;
+    }
+
+    /** Stops the system download (no public pause in DownloadManager); resuming starts it over. */
+    static void pause(Context ctx, long id) {
+        synchronized (LOCK) {
+            init(ctx);
+            DownloadItem d = find(id);
+            if (d == null) return;
+            boolean wasActive = d.active();
+            if (d.dmId != 0) {
+                try {
+                    DownloadManager m = dm();
+                    if (m != null) m.remove(d.dmId);
+                } catch (Exception ignored) {}
+                d.dmId = 0;
+            }
+            if (wasActive) {
+                d.state = DownloadItem.PAUSED;
+                d.message = app.getString(R.string.dl_paused_hint);
+                save(true);
+            }
+        }
+    }
+
+    static void resume(Context ctx, long id) {
+        boolean restart;
+        synchronized (LOCK) {
+            init(ctx);
+            DownloadItem d = find(id);
+            if (d == null || d.active()) return;
+            if (!DownloadItem.PAUSED.equals(d.state) && !DownloadItem.FAILED.equals(d.state)) return;
+            if (d.dmId != 0) {
+                // System-paused (waiting for the network): the download is still queued in DownloadManager.
+                d.state = DownloadItem.QUEUED;
+                d.message = "";
+                save(true);
+                return;
+            }
+            d.done = 0;
+            d.total = -1;
+            d.message = "";
+            d.savedUri = "";
+            restart = true;
+        }
+        if (restart) start(ctx, id);
+    }
+
+    /** Start again from zero. */
     static void restart(Context ctx, long id) {
         synchronized (LOCK) {
             init(ctx);
             DownloadItem d = find(id);
             if (d == null || d.active()) return;
-            deletePart(d);
-            d.done = 0; d.total = -1; d.validator = ""; d.message = ""; d.savedUri = "";
+            if (d.dmId != 0) {
+                try {
+                    DownloadManager m = dm();
+                    if (m != null) m.remove(d.dmId);
+                } catch (Exception ignored) {}
+                d.dmId = 0;
+            }
+            d.done = 0;
+            d.total = -1;
+            d.message = "";
+            d.savedUri = "";
             save(true);
         }
-        start(id, false);
+        start(ctx, id);
     }
 
-    static void pause(Context ctx, long id) {
-        DownloadCore.Control c;
-        synchronized (LOCK) { init(ctx); c = controls.get(id); }
-        if (c != null) c.request(DownloadCore.PAUSE);
-    }
-
-    /** Stops the transfer and deletes the partial file. The row stays so it can be retried. */
+    /** Stops the system download and clears the partial file; the row stays so it can be retried. */
     static void cancel(Context ctx, long id) {
-        DownloadCore.Control c;
         synchronized (LOCK) {
             init(ctx);
-            c = controls.get(id);
             DownloadItem d = find(id);
             if (d == null) return;
-            if (c == null) {
-                if (d.active() || DownloadItem.PAUSED.equals(d.state) || DownloadItem.CHOICE.equals(d.state)
-                        || DownloadItem.FAILED.equals(d.state)) {
-                    deletePart(d);
-                    d.state = DownloadItem.CANCELLED; d.done = 0; d.message = "";
-                    save(true);
-                }
-                return;
+            boolean wasDone = DownloadItem.DONE.equals(d.state);
+            if (d.dmId != 0) {
+                try {
+                    DownloadManager m = dm();
+                    if (m != null) m.remove(d.dmId);
+                } catch (Exception ignored) {}
+                d.dmId = 0;
+            }
+            if (!wasDone) {
+                d.state = DownloadItem.CANCELLED;
+                d.done = 0;
+                d.total = -1;
+                d.message = "";
+                d.savedUri = "";
+                save(true);
             }
         }
-        c.request(DownloadCore.CANCEL);
     }
 
     static void remove(Context ctx, long id) {
-        DownloadCore.Control c;
         synchronized (LOCK) {
             init(ctx);
-            c = controls.get(id);
-        }
-        if (c != null) c.request(DownloadCore.CANCEL);
-        synchronized (LOCK) {
             DownloadItem d = find(id);
             if (d == null) return;
+            if (d.dmId != 0 && !DownloadItem.DONE.equals(d.state)) {
+                try {
+                    DownloadManager m = dm();
+                    if (m != null) m.remove(d.dmId);
+                } catch (Exception ignored) {}
+            }
             items.remove(d);
-            deletePart(d);
             save(true);
         }
     }
 
-    private static void deletePart(DownloadItem d) {
-        try { File f = partFile(d); if (f.exists()) //noinspection ResultOfMethodCallIgnored
-            f.delete(); } catch (Exception ignored) {}
-    }
-
-    /** A readable content URI for a finished download: the MediaStore row, or the file provider for a plain path. */
+    /** A readable content URI for a finished download: the system URI, or the file provider for a path. */
     static Uri uriFor(Context ctx, DownloadItem d) {
         if (d == null || d.savedUri == null || d.savedUri.isEmpty()) return null;
         try {
@@ -221,186 +442,38 @@ final class Downloads {
             init(ctx);
             DownloadItem d = find(id);
             if (d == null) return false;
-            String uri = d.savedUri == null ? "" : d.savedUri;
             boolean removed = false;
-            if (uri.isEmpty()) {
-                removed = true;
-            } else if (uri.startsWith("content:")) {
+            if (d.dmId != 0) {
                 try {
-                    app.getContentResolver().delete(Uri.parse(uri), null, null);
+                    DownloadManager m = dm();
+                    if (m != null) removed = m.remove(d.dmId) > 0;
+                } catch (Exception ignored) {}
+            }
+            if (!removed) {
+                String uri = d.savedUri == null ? "" : d.savedUri;
+                if (uri.isEmpty()) {
                     removed = true;
-                } catch (Exception e) {
-                    removed = false;
-                }
-            } else {
-                String path = uri.startsWith("file:") ? Uri.parse(uri).getPath() : uri;
-                try {
-                    File f = new File(path == null ? "" : path);
-                    removed = !f.exists() || f.delete();
-                } catch (Exception e) {
-                    removed = false;
+                } else if (uri.startsWith("content:")) {
+                    try {
+                        app.getContentResolver().delete(Uri.parse(uri), null, null);
+                        removed = true;
+                    } catch (Exception e) {
+                        removed = false;
+                    }
+                } else {
+                    String path = uri.startsWith("file:") ? Uri.parse(uri).getPath() : uri;
+                    try {
+                        File f = new File(path == null ? "" : path);
+                        removed = !f.exists() || f.delete();
+                    } catch (Exception e) {
+                        removed = false;
+                    }
                 }
             }
             if (!removed) return false;
             items.remove(d);
-            deletePart(d);
             save(true);
             return true;
         }
-    }
-
-    // ---------- worker ----------
-
-    private static void start(long id, boolean resume) {
-        final DownloadCore.Control ctl = new DownloadCore.Control();
-        final DownloadItem snap;
-        synchronized (LOCK) {
-            DownloadItem d = find(id);
-            if (d == null || controls.containsKey(id)) return;
-            File p = partFile(d);
-            if (resume && !p.exists()) { resume = false; d.done = 0; }
-            d.state = DownloadItem.QUEUED; d.message = "";
-            controls.put(id, ctl);
-            save(true);
-            snap = d.copy();
-        }
-        DownloadService.sync(app);
-        final boolean doResume = resume;
-        pool.execute(() -> work(snap, ctl, doResume));
-    }
-
-    private static void work(DownloadItem snap, DownloadCore.Control ctl, boolean resume) {
-        File part = partFile(snap);
-        long offset = resume && part.exists() ? part.length() : 0;
-        synchronized (LOCK) {
-            DownloadItem d = find(snap.id);
-            if (d == null) { controls.remove(snap.id); return; }
-            if (ctl.req == DownloadCore.RUN) d.state = DownloadItem.RUNNING;
-        }
-        DownloadCore.Result r;
-        if (ctl.req != DownloadCore.RUN) {
-            r = new DownloadCore.Result(ctl.req == DownloadCore.CANCEL ? DownloadCore.Outcome.CANCELLED : DownloadCore.Outcome.PAUSED);
-            r.done = part.exists() ? part.length() : 0; r.total = snap.total; r.validator = snap.validator;
-        } else {
-            final String ua = snap.userAgent, ref = snap.referer;
-            r = DownloadCore.run(snap.url, url -> {
-                Map<String, String> h = new HashMap<>();
-                if (!ua.isEmpty()) h.put("User-Agent", ua);
-                if (!ref.isEmpty()) h.put("Referer", ref);
-                try {
-                    String ck = CookieManager.getInstance().getCookie(url);
-                    if (ck != null && !ck.isEmpty()) h.put("Cookie", ck);
-                } catch (Exception ignored) {}
-                return h;
-            }, part, offset, snap.total, snap.validator, ctl, (done, total) -> {
-                synchronized (LOCK) {
-                    DownloadItem d = find(snap.id);
-                    if (d != null) { d.done = done; d.total = total; save(false); }
-                }
-                DownloadService.progress(app);
-            });
-        }
-
-        String savedUri = "";
-        String publishError = null;
-        if (r.outcome == DownloadCore.Outcome.COMPLETE) {
-            try { savedUri = publish(snap, part); }
-            catch (Exception e) { publishError = e.getClass().getSimpleName() + (e.getMessage() != null ? ": " + e.getMessage() : ""); }
-        }
-        synchronized (LOCK) {
-            controls.remove(snap.id);
-            DownloadItem d = find(snap.id);
-            if (d != null) {
-                d.done = r.done;
-                if (r.total > 0) d.total = r.total;
-                if (r.validator != null && !r.validator.isEmpty()) d.validator = r.validator;
-                switch (r.outcome) {
-                    case COMPLETE:
-                        if (publishError == null) {
-                            d.state = DownloadItem.DONE; d.savedUri = savedUri; d.done = d.total > 0 ? d.total : r.done;
-                            deletePart(d);
-                        } else {
-                            d.state = DownloadItem.FAILED; d.message = app.getString(R.string.dl_save_failed) + ": " + publishError;
-                        }
-                        break;
-                    case PAUSED: d.state = DownloadItem.PAUSED; d.message = ""; break;
-                    case CANCELLED:
-                        d.state = DownloadItem.CANCELLED; d.done = 0; d.message = "";
-                        deletePart(d);
-                        break;
-                    case NEED_CHOICE: d.state = DownloadItem.CHOICE; d.message = r.message; break;
-                    default: d.state = DownloadItem.FAILED; d.message = describe(r); break;
-                }
-            }
-            save(true);
-        }
-        DownloadService.sync(app);
-        DownloadItem fin;
-        synchronized (LOCK) { fin = find(snap.id); fin = fin == null ? null : fin.copy(); }
-        if (fin != null) DownloadService.notifyResult(app, fin);
-    }
-
-    private static String describe(DownloadCore.Result r) {
-        int c = r.httpCode;
-        if (c == 401 || c == 403) return "HTTP " + c + " - " + app.getString(R.string.dl_hint_denied);
-        if (c == 404 || c == 410) return "HTTP " + c + " - " + app.getString(R.string.dl_hint_missing);
-        if (r.message != null && r.message.startsWith("connection lost")) return app.getString(R.string.dl_hint_network);
-        if (r.message != null && r.message.startsWith("incomplete")) return app.getString(R.string.dl_incomplete);
-        return r.message;
-    }
-
-    // ---------- saving to the public Downloads folder ----------
-
-    /** Moves the finished file into Downloads (MediaStore on Android 10+, the public dir before). Returns a uri/path. */
-    private static String publish(DownloadItem d, File part) throws Exception {
-        if (Build.VERSION.SDK_INT >= 29) {
-            ContentResolver cr = app.getContentResolver();
-            ContentValues v = new ContentValues();
-            v.put(MediaStore.Downloads.DISPLAY_NAME, d.name);
-            v.put(MediaStore.Downloads.MIME_TYPE, d.mime);
-            v.put(MediaStore.Downloads.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS);
-            v.put(MediaStore.Downloads.IS_PENDING, 1);
-            Uri uri = cr.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, v);
-            if (uri == null) throw new java.io.IOException("MediaStore refused the file");
-            try (InputStream in = new FileInputStream(part); OutputStream out = cr.openOutputStream(uri)) {
-                if (out == null) throw new java.io.IOException("cannot open destination");
-                copy(in, out);
-            } catch (Exception e) {
-                try { cr.delete(uri, null, null); } catch (Exception ignored) {}
-                throw e;
-            }
-            ContentValues done = new ContentValues();
-            done.put(MediaStore.Downloads.IS_PENDING, 0);
-            cr.update(uri, done, null, null);
-            return uri.toString();
-        }
-        File dir = Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS);
-        //noinspection ResultOfMethodCallIgnored
-        dir.mkdirs();
-        File dest = uniqueFile(dir, d.name);
-        try (InputStream in = new FileInputStream(part); OutputStream out = new FileOutputStream(dest)) {
-            copy(in, out);
-        }
-        return dest.getAbsolutePath();
-    }
-
-    static File uniqueFile(File dir, String name) {
-        File f = new File(dir, name);
-        if (!f.exists()) return f;
-        int dot = name.lastIndexOf('.');
-        String base = dot > 0 ? name.substring(0, dot) : name;
-        String ext = dot > 0 ? name.substring(dot) : "";
-        for (int i = 1; i < 1000; i++) {
-            f = new File(dir, base + " (" + i + ")" + ext);
-            if (!f.exists()) return f;
-        }
-        return new File(dir, base + "-" + System.currentTimeMillis() + ext);
-    }
-
-    private static void copy(InputStream in, OutputStream out) throws java.io.IOException {
-        byte[] buf = new byte[65536];
-        int n;
-        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-        out.flush();
     }
 }

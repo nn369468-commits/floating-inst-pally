@@ -2,6 +2,7 @@ package com.pally.floatinginst;
 
 import android.app.Activity;
 import android.content.ClipData;
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
@@ -11,6 +12,11 @@ import android.webkit.ValueCallback;
  *  launches the system file chooser and delivers the result back to the waiting WebView. */
 public class FilePickerActivity extends Activity {
     private static final int REQ = 41;
+
+    @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(ThemeMode.wrap(base));
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {

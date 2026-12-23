@@ -55,6 +55,7 @@ final class DownloadActions {
             return;
         }
         String mime = d.mime == null || d.mime.isEmpty() ? "application/octet-stream" : d.mime;
+        FloatingService.minimizeAll(ctx);
         Intent view = new Intent(Intent.ACTION_VIEW);
         view.setDataAndType(uri, mime);
         view.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -74,6 +75,7 @@ final class DownloadActions {
             return;
         }
         String mime = d.mime == null || d.mime.isEmpty() ? "application/octet-stream" : d.mime;
+        FloatingService.minimizeAll(ctx);
         try {
             Intent send = new Intent(Intent.ACTION_SEND);
             send.setType(mime);
@@ -90,6 +92,12 @@ final class DownloadActions {
 
     /** Opens the public Downloads folder in the system file picker; falls back to a file manager. */
     static void openFolder(Context ctx, DownloadItem d) {
+        openDownloadsFolder(ctx);
+    }
+
+    /** Same folder open, without needing a row (used from Settings). */
+    static void openDownloadsFolder(Context ctx) {
+        FloatingService.minimizeAll(ctx);
         Uri folder = Uri.parse("content://com.android.externalstorage.documents/document/primary%3ADownload");
         Intent i = new Intent(Intent.ACTION_VIEW);
         i.setDataAndType(folder, "vnd.android.document/directory");

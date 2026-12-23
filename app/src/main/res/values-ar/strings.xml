@@ -64,9 +64,9 @@
     <string name="dl_cant_resume">مش قادر يكمل: الملف اتغير أو السيرفر مش بيدعم الاستكمال</string>
     <string name="dl_notif_title">تحميلات شغالة: %1$d</string>
     <string name="dl_st_queued">في الانتظار</string>
-    <string name="dl_st_running">بينزل</string>
-    <string name="dl_st_paused">متوقف مؤقتا</string>
-    <string name="dl_st_done">تم</string>
+    <string name="dl_st_running">شغال</string>
+    <string name="dl_st_paused">متوقف</string>
+    <string name="dl_st_done">مكتمل</string>
     <string name="dl_st_cancelled">اتلغى</string>
     <string name="dl_st_failed">فشل</string>
     <string name="dl_pause">إيقاف مؤقت</string>

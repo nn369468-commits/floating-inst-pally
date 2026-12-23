@@ -74,6 +74,69 @@ public final class Prefs {
         sp(c).edit().putBoolean("open_inside", on).apply();
     }
 
+    /** Show a confirmation sheet (file name, size, site) before every download. */
+    public static boolean askBeforeDownload(Context c) {
+        return sp(c).getBoolean("ask_before_download", true);
+    }
+
+    public static void setAskBeforeDownload(Context c, boolean on) {
+        sp(c).edit().putBoolean("ask_before_download", on).apply();
+    }
+
+    /** "background" keeps the v1.2.2 policy (tapped popups open as a background tab); "block" refuses them all. */
+    public static String popupPolicy(Context c) {
+        String v = sp(c).getString("popup_policy", "background");
+        return "block".equals(v) ? "block" : "background";
+    }
+
+    public static boolean popupsBlocked(Context c) {
+        return "block".equals(popupPolicy(c));
+    }
+
+    public static void setPopupPolicy(Context c, String v) {
+        sp(c).edit().putString("popup_policy", "block".equals(v) ? "block" : "background").apply();
+    }
+
+    /** Scale for the size of a new floating window (1.0 = the original v1.2.2 size). */
+    public static float windowScale(Context c) {
+        float f = sp(c).getFloat("window_scale", 1f);
+        return Math.max(0.5f, Math.min(1f, f));
+    }
+
+    public static void setWindowScale(Context c, float f) {
+        sp(c).edit().putFloat("window_scale", Math.max(0.5f, Math.min(1f, f))).apply();
+    }
+
+    /** Opacity of the floating windows (1.0 = fully solid). */
+    public static float windowOpacity(Context c) {
+        float f = sp(c).getFloat("window_opacity", 1f);
+        return Math.max(0.4f, Math.min(1f, f));
+    }
+
+    public static void setWindowOpacity(Context c, float f) {
+        sp(c).edit().putFloat("window_opacity", Math.max(0.4f, Math.min(1f, f))).apply();
+    }
+
+    /** 0 = follow the system, 1 = light, 2 = dark. */
+    public static int themeMode(Context c) {
+        int v = sp(c).getInt("theme_mode", 0);
+        return (v == 1 || v == 2) ? v : 0;
+    }
+
+    public static void setThemeMode(Context c, int v) {
+        sp(c).edit().putInt("theme_mode", (v == 1 || v == 2) ? v : 0).apply();
+    }
+
+    /** Target language for "translate page" (the v1.2.2 behaviour was always Arabic). */
+    public static String translateTarget(Context c) {
+        String v = sp(c).getString("translate_target", "ar");
+        return "en".equals(v) ? "en" : "ar";
+    }
+
+    public static void setTranslateTarget(Context c, String v) {
+        sp(c).edit().putString("translate_target", "en".equals(v) ? "en" : "ar").apply();
+    }
+
     public static boolean dateFix(Context c) {
         return sp(c).getBoolean("date_fix", false);
     }

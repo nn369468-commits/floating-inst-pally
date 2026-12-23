@@ -34,6 +34,8 @@ final class WindowMenu {
         void showBookmarks();
         boolean dateFix();
         void setDateFix(boolean on);
+        boolean askBeforeDownload();
+        void setAskBeforeDownload(boolean on);
         void toastMsg(int res);
     }
 
@@ -89,6 +91,16 @@ final class WindowMenu {
                     host.setAdBlock(on);
                     UiKit.checked(adCheck, on);
                     host.toastMsg(on ? R.string.adblock_on : R.string.adblock_off);
+                }));
+
+        final ImageView askCheck = UiKit.checkMark(c);
+        UiKit.checked(askCheck, host.askBeforeDownload());
+        body.addView(UiKit.menuRow(c, R.drawable.ic_download, c.getString(R.string.menu_ask_download), askCheck,
+                () -> {
+                    boolean on = !host.askBeforeDownload();
+                    host.setAskBeforeDownload(on);
+                    UiKit.checked(askCheck, on);
+                    host.toastMsg(on ? R.string.ask_download_on : R.string.ask_download_off);
                 }));
 
         final ImageView fixCheck = UiKit.checkMark(c);

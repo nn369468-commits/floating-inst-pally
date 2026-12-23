@@ -135,9 +135,14 @@ public class FloatingWindow implements WindowMenu.Host {
         tabScroll = root.findViewById(R.id.tabScroll);
         TextView btnNewTab = root.findViewById(R.id.btnNewTab);
 
+        float winScale = Prefs.windowScale(service);
+        int startW = Math.max(minW, Math.min(screenW,
+                Math.round(screenW * WindowGeometry.START_W_FRAC * winScale)));
+        int startH = Math.max(minH, Math.min(screenH,
+                Math.round(screenH * WindowGeometry.START_H_FRAC * winScale)));
         lp = new WindowManager.LayoutParams(
-                Math.round(screenW * WindowGeometry.START_W_FRAC),
-                Math.round(screenH * WindowGeometry.START_H_FRAC),
+                startW,
+                startH,
                 WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
                 WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
                         | WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
@@ -145,6 +150,7 @@ public class FloatingWindow implements WindowMenu.Host {
                         | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
                 PixelFormat.TRANSLUCENT);
         lp.gravity = Gravity.TOP | Gravity.START;
+        lp.alpha = Prefs.windowOpacity(service);
         lp.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE;
         int[] pos = WindowGeometry.spawn(service.windows.size(), screenW, screenH, lp.width, lp.height, dp(28));
         lp.x = pos[0];
@@ -394,6 +400,17 @@ public class FloatingWindow implements WindowMenu.Host {
         if (root.isAttachedToWindow()) wm.updateViewLayout(root, lp);
     }
 
+    /** The shrink button state: folds the window into its title bar. */
+    void collapse() {
+        if (!collapsed) toggleCollapsed();
+    }
+
+    /** Window opacity from Settings (0.4 .. 1.0). */
+    void setOpacity(float alpha) {
+        lp.alpha = Math.max(0.4f, Math.min(1f, alpha));
+        try { wm.updateViewLayout(root, lp); } catch (Exception ignored) {}
+    }
+
     private void toggleCollapsed() {
         collapsed = !collapsed;
         if (collapsed) {
@@ -473,7 +490,18 @@ public class FloatingWindow implements WindowMenu.Host {
     public void translate() {
         String url = currentUrl();
         if (url == null || !url.startsWith("http")) return;
-        web.loadUrl("https://translate.google.com/translate?sl=auto&tl=ar&u=" + Prefs.enc(url));
+        web.loadUrl("https://translate.google.com/translate?sl=auto&tl="
+                + Prefs.translateTarget(service) + "&u=" + Prefs.enc(url));
+    }
+
+    @Override
+    public boolean askBeforeDownload() {
+        return Prefs.askBeforeDownload(service);
+    }
+
+    @Override
+    public void setAskBeforeDownload(boolean on) {
+        Prefs.setAskBeforeDownload(service, on);
     }
 
     @Override
@@ -544,6 +572,7 @@ public class FloatingWindow implements WindowMenu.Host {
 
     @Override
     public void openSettings() {
+        FloatingService.minimizeAll(service);
         try {
             Intent i = new Intent(service, SettingsActivity.class);
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -889,6 +918,7 @@ public class FloatingWindow implements WindowMenu.Host {
 
             @Override
             public boolean onCreateWindow(WebView view, boolean isDialog, boolean isUserGesture, Message resultMsg) {
+                if (Prefs.popupsBlocked(service)) return false;
                 // Only a tap the user made may open a new tab; script popups and popunders never open.
                 if (!isUserGesture) return false;
                 if (resultMsg == null || !(resultMsg.obj instanceof WebView.WebViewTransport)) return false;
@@ -998,22 +1028,7 @@ public class FloatingWindow implements WindowMenu.Host {
             @Override
             public void onDownloadStart(String url, String userAgent, String contentDisposition,
                                         String mimeType, long contentLength) {
-                if (url == null || url.startsWith("blob:") || url.startsWith("data:")) {
-                    Toast.makeText(service, R.string.download_unsupported, Toast.LENGTH_LONG).show();
-                    return;
-                }
-                if (android.os.Build.VERSION.SDK_INT < 29
-                        && service.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
-                        != PackageManager.PERMISSION_GRANTED) {
-                    PermissionActivity.request(service,
-                            new String[]{android.Manifest.permission.WRITE_EXTERNAL_STORAGE},
-                            ok -> {
-                                if (ok) enqueueDownload(url, userAgent, contentDisposition, mimeType);
-                                else Toast.makeText(service, R.string.download_failed, Toast.LENGTH_SHORT).show();
-                            });
-                    return;
-                }
-                enqueueDownload(url, userAgent, contentDisposition, mimeType);
+                requestDownload(url, userAgent, contentDisposition, mimeType, contentLength);
             }
         });
     }
@@ -1067,10 +1082,114 @@ public class FloatingWindow implements WindowMenu.Host {
         }
     }
 
-    private void enqueueDownload(String url, String userAgent, String contentDisposition, String mimeType) {
+    private void requestDownload(final String url, final String userAgent, final String contentDisposition,
+                                 final String mimeType, final long contentLength) {
+        if (url == null || url.startsWith("blob:") || url.startsWith("data:")) {
+            Toast.makeText(service, R.string.download_unsupported, Toast.LENGTH_LONG).show();
+            return;
+        }
+        final String name = DownloadNames.fileName(url, contentDisposition, mimeType);
+        final String type = DownloadNames.mimeFor(name, mimeType);
+        if (!Prefs.askBeforeDownload(service)) {
+            startDownload(url, userAgent, contentDisposition, mimeType, name, type);
+            return;
+        }
+        String host;
         try {
-            String name = DownloadNames.fileName(url, contentDisposition, mimeType);
-            String type = DownloadNames.mimeFor(name, mimeType);
+            host = Uri.parse(url).getHost();
+        } catch (Exception e) {
+            host = null;
+        }
+        if (host == null || host.isEmpty()) host = url;
+        final String referer;
+        String page = activeTab != null ? activeTab.url : null;
+        referer = page != null && page.startsWith("http") ? page : "";
+
+        final Sheet sheet = Sheet.open(service, 0.9f, 0.5f, Gravity.CENTER);
+        LinearLayout body = sheet.body();
+        body.addView(UiKit.sectionTitle(service, service.getString(R.string.dl_confirm_title)));
+        body.addView(confirmLine(service.getString(R.string.dl_confirm_file), name));
+
+        LinearLayout sizeBox = new LinearLayout(service);
+        sizeBox.setOrientation(LinearLayout.VERTICAL);
+        sizeBox.setPadding(dp(8), dp(6), dp(8), dp(6));
+        TextView sizeLabel = UiKit.text(service, service.getString(R.string.dl_confirm_size),
+                11, UiKit.col(service, R.color.text_dim), false);
+        final TextView sizeValue = UiKit.text(service,
+                contentLength > 0 ? DownloadUi.size(contentLength)
+                        : service.getString(R.string.dl_unknown_size),
+                13.5f, UiKit.col(service, R.color.text), true);
+        sizeValue.setPadding(0, dp(2), 0, 0);
+        sizeBox.addView(sizeLabel);
+        sizeBox.addView(sizeValue);
+        body.addView(sizeBox);
+
+        body.addView(confirmLine(service.getString(R.string.dl_confirm_site), host));
+
+        if (contentLength <= 0) {
+            DownloadProbe.size(url, userAgent, referer, bytes -> {
+                if (bytes > 0 && sheet.isOpen()) {
+                    try { sizeValue.setText(DownloadUi.size(bytes)); } catch (Exception ignored) {}
+                }
+            });
+        }
+
+        LinearLayout buttons = new LinearLayout(service);
+        buttons.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        bp.setMargins(dp(6), dp(12), dp(6), dp(4));
+        buttons.setLayoutParams(bp);
+
+        TextView start = UiKit.button(service, service.getString(R.string.dl_confirm_start), true);
+        start.setOnClickListener(v -> {
+            sheet.dismiss();
+            startDownload(url, userAgent, contentDisposition, mimeType, name, type);
+        });
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        sp.setMarginEnd(dp(5));
+        buttons.addView(start, sp);
+
+        TextView cancel = UiKit.button(service, service.getString(R.string.dl_confirm_cancel), false);
+        cancel.setOnClickListener(v -> sheet.dismiss());
+        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f);
+        cp.setMarginStart(dp(5));
+        buttons.addView(cancel, cp);
+        body.addView(buttons);
+    }
+
+    private View confirmLine(String label, String value) {
+        LinearLayout box = new LinearLayout(service);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setPadding(dp(8), dp(6), dp(8), dp(6));
+        TextView l = UiKit.text(service, label, 11, UiKit.col(service, R.color.text_dim), false);
+        TextView v = UiKit.text(service, value == null ? "" : value, 13.5f,
+                UiKit.col(service, R.color.text), true);
+        v.setPadding(0, dp(2), 0, 0);
+        box.addView(l);
+        box.addView(v);
+        return box;
+    }
+
+    private void startDownload(final String url, final String userAgent, final String contentDisposition,
+                               final String mimeType, final String name, final String type) {
+        if (android.os.Build.VERSION.SDK_INT < 29
+                && service.checkSelfPermission(android.Manifest.permission.WRITE_EXTERNAL_STORAGE)
+                != PackageManager.PERMISSION_GRANTED) {
+            PermissionActivity.request(service,
+                    new String[]{android.Manifest.permission.WRITE_EXTERNAL_STORAGE},
+                    ok -> {
+                        if (ok) enqueueDownload(url, userAgent, contentDisposition, mimeType, name, type);
+                        else Toast.makeText(service, R.string.download_failed, Toast.LENGTH_SHORT).show();
+                    });
+            return;
+        }
+        enqueueDownload(url, userAgent, contentDisposition, mimeType, name, type);
+    }
+
+    private void enqueueDownload(String url, String userAgent, String contentDisposition,
+                                 String mimeType, String name, String type) {
+        try {
             String page = activeTab != null ? activeTab.url : null;
             String referer = page != null && page.startsWith("http") ? page : "";
             Downloads.enqueue(service, url, userAgent, referer, name, type);

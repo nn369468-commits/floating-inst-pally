@@ -2,6 +2,7 @@ package com.pally.floatinginst;
 
 import android.Manifest;
 import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
@@ -29,6 +30,11 @@ public class MainActivity extends Activity {
     private LinearLayout listWindows;
     private TextView emptyWindows;
     private TextView windowsLabel;
+
+    @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(ThemeMode.wrap(base));
+    }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -104,6 +110,8 @@ public class MainActivity extends Activity {
         htp.setMarginStart(UiKit.dp(this, 11));
         heroTop.addView(heroTexts, htp);
 
+        heroTop.addView(UiKit.iconButton(this, R.drawable.ic_download, 19, Color.WHITE,
+                () -> startActivity(new Intent(this, DownloadsActivity.class))));
         heroTop.addView(UiKit.iconButton(this, R.drawable.ic_settings, 19, Color.WHITE,
                 () -> startActivity(new Intent(this, SettingsActivity.class))));
         hero.addView(heroTop);

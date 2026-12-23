@@ -44,6 +44,11 @@ public class AdBlocker {
 
     private static final String[] PREFIXES = {"ads.", "ad.", "track.", "pixel.", "beacon."};
 
+    /** A copy of the blocked host list, for the settings screen. */
+    public static String[] hosts() {
+        return HOSTS.clone();
+    }
+
     public static boolean isBlocked(String url) {
         if (!enabled || url == null) return false;
         String host;

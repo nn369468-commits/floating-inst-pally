@@ -27,6 +27,29 @@ public class FloatingService extends Service {
     public final List<FloatingWindow> windows = new CopyOnWriteArrayList<>();
 
     @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(ThemeMode.wrap(base));
+    }
+
+    /** Folds every floating window into its title bar so an app we open next is visible. */
+    public static void minimizeAll(Context ctx) {
+        FloatingService s = instance;
+        if (s == null) return;
+        for (FloatingWindow w : s.windows) {
+            try { w.collapse(); } catch (Exception ignored) {}
+        }
+    }
+
+    /** Applies the opacity setting to every open window right away. */
+    public static void applyOpacity(Context ctx, float alpha) {
+        FloatingService s = instance;
+        if (s == null) return;
+        for (FloatingWindow w : s.windows) {
+            try { w.setOpacity(alpha); } catch (Exception ignored) {}
+        }
+    }
+
+    @Override
     public void onCreate() {
         super.onCreate();
         instance = this;

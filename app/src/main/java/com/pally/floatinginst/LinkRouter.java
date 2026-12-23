@@ -54,6 +54,7 @@ public final class LinkRouter {
 
         // tel:, mailto:, sms:, geo:, whatsapp:, tg:, fb:, etc. stay with their own apps.
         try {
+            FloatingService.minimizeAll(ctx);
             Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(trimmed));
             i.addCategory(Intent.CATEGORY_BROWSABLE);
             i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -88,6 +89,7 @@ public final class LinkRouter {
         }
 
         try {
+            FloatingService.minimizeAll(ctx);
             i.addCategory(Intent.CATEGORY_BROWSABLE);
             i.setComponent(null);
             i.setSelector(null);
@@ -153,6 +155,7 @@ public final class LinkRouter {
 
     private static void openMarket(Context ctx, String pkg) {
         try {
+            FloatingService.minimizeAll(ctx);
             Intent m = new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + pkg));
             m.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
             ctx.startActivity(m);

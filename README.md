@@ -15,6 +15,29 @@ touch the older `floating-inst` repository.
 
 ## Version log
 
+- **v1.2.3 (versionCode 6)** — download controls, a full Settings screen and smoother app hand-offs.
+  - **Confirm before downloading**: every download now opens a small sheet with the file name, its
+    size (Content-Length when known, else «غير معروف»), the site it comes from, and two buttons:
+    «تحميل» and «إلغاء». Nothing downloads until «تحميل» is pressed. The «اسأل قبل التحميل» switch
+    (default on) is in the window menu and in Settings.
+  - **System-managed downloads**: transfers go through Android's DownloadManager and are enqueued
+    immediately, independent of the floating window or WebView. Closing a window, stopping
+    FloatingService or destroying an activity never cancels them, and the system download
+    notification keeps showing real progress. Cookie, User-Agent and Referer are forwarded.
+  - **Downloads screen**: the sheet from the menu and the new in-app screen (from the notification,
+    the home download button and Settings) show each download with name, progress bar, percent,
+    downloaded/total size and state (شغال، متوقف، مكتمل، فشل) and offer pause, resume, cancel, retry,
+    plus the finished-file options (open with, share, open Downloads folder, delete). The list
+    refreshes live.
+  - **Pause/resume note**: DownloadManager has no public pause, so pause stops the system download
+    and resume starts it again from the beginning.
+  - **Opening a file or external app**: launching an installer/file/external-app link now folds the
+    floating windows into their title bars first (the shrink button state), so the opened app is
+    visible right away; nothing raises Floating Inst. back over it.
+  - **Settings screen** (gear on the home screen and the window menu): ask-before-download,
+    open-links-inside, popup policy, desktop and date-fix defaults, ad block and its host list,
+    translate target, theme (system/light/dark), new-window size, window opacity, quick links,
+    downloads folder, clear history/bookmarks/cache, and version info. All defaults match v1.2.2.
 - **v1.2.2 (versionCode 5)** — regression fix on top of v1.2.0.
   - **Ad block restored**: v1.2.0's `shouldInterceptRequest` host blocker is back untouched (no injected ad scripts, no main-frame rewrite), with the extra ad/tracker hosts from v1.2.1 added to the list.
   - **Downloads restored**: the v1.2.0 download path (WebView download listener to the built-in download manager). Removed the injected click/window.open shim, the script bridge, the download bar and the gateway helper from this build; they are pending for a later version.

@@ -9,6 +9,7 @@ final class DownloadItem {
             CANCELLED = "cancelled", DONE = "done", CHOICE = "choice";
 
     long id;
+    long dmId;
     String url = "";
     String referer = "";
     String userAgent = "";
@@ -24,7 +25,7 @@ final class DownloadItem {
 
     JSONObject toJson() throws JSONException {
         JSONObject o = new JSONObject();
-        o.put("id", id).put("url", url).put("referer", referer).put("ua", userAgent).put("name", name)
+        o.put("id", id).put("dm", dmId).put("url", url).put("referer", referer).put("ua", userAgent).put("name", name)
                 .put("mime", mime).put("state", state).put("msg", message).put("val", validator)
                 .put("done", done).put("total", total).put("time", time).put("uri", savedUri);
         return o;
@@ -33,6 +34,7 @@ final class DownloadItem {
     static DownloadItem fromJson(JSONObject o) {
         DownloadItem d = new DownloadItem();
         d.id = o.optLong("id");
+        d.dmId = o.optLong("dm");
         d.url = o.optString("url");
         d.referer = o.optString("referer");
         d.userAgent = o.optString("ua");

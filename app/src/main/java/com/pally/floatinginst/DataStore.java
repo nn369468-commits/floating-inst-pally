@@ -78,6 +78,10 @@ public final class DataStore {
         write(c, KEY_BOOKMARKS, list);
     }
 
+    public static synchronized void clearBookmarks(Context c) {
+        write(c, KEY_BOOKMARKS, new ArrayList<Item>());
+    }
+
     public static synchronized List<Item> links(Context c) {
         return read(c, KEY_LINKS);
     }

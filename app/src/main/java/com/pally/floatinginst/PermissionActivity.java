@@ -17,6 +17,11 @@ public class PermissionActivity extends Activity {
     private static String[] perms;
     private static Callback callback;
 
+    @Override
+    protected void attachBaseContext(Context base) {
+        super.attachBaseContext(ThemeMode.wrap(base));
+    }
+
     public static void request(Context ctx, String[] permissions, Callback cb) {
         perms = permissions;
         callback = cb;
