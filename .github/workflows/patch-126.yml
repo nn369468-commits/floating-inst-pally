@@ -16,7 +16,7 @@ jobs:
 
       - name: Patch FloatingWindow.java and README.md
         run: |
-          python3 - <<'PY'
+          python3 - <<'PYEOF'
           from pathlib import Path
 
           p = Path("app/src/main/java/com/pally/floatinginst/FloatingWindow.java")
@@ -24,7 +24,7 @@ jobs:
 
           def rep(old, new):
               global s
-              assert old in s, "missing pattern: " + old[:80]
+              assert old in s, "missing pattern: " + old[:60]
               s = s.replace(old, new, 1)
 
           rep("    private WebView web;\n    private static final int MAX_TABS = 10;\n",
@@ -34,19 +34,30 @@ jobs:
               "    private static final int PAGE_BG = 0xFFFFFFFF;\n")
 
           rep("        root = LayoutInflater.from(service).inflate(R.layout.floating_window, null, false);\n        windowBody = root.findViewById(R.id.windowBody);\n",
-              "        root = LayoutInflater.from(service).inflate(R.layout.floating_window, null, false);\n        root.setBackgroundResource(R.drawable.bg_loading);\n        windowBody = root.findViewById(R.id.windowBody);\n")
+              "        root = LayoutInflater.from(service).inflate(R.layout.floating_window, null, false);\n"
+              "        root.setBackgroundResource(R.drawable.bg_loading);\n"
+              "        windowBody = root.findViewById(R.id.windowBody);\n")
 
           rep("        webContainer = root.findViewById(R.id.webContainer);\n        tabStrip = root.findViewById(R.id.tabStrip);\n",
-              "        webContainer = root.findViewById(R.id.webContainer);\n        webContainer.setBackgroundColor(LOADING_BG);\n        tabStrip = root.findViewById(R.id.tabStrip);\n")
+              "        webContainer = root.findViewById(R.id.webContainer);\n"
+              "        webContainer.setBackgroundColor(LOADING_BG);\n"
+              "        tabStrip = root.findViewById(R.id.tabStrip);\n")
 
           rep("        Tab t = new Tab();\n        t.web = new WebView(service);\n        t.desktop = Prefs.desktopDefault(service);\n",
-              "        Tab t = new Tab();\n        t.web = new WebView(service);\n        t.web.setBackgroundColor(LOADING_BG);\n        t.desktop = Prefs.desktopDefault(service);\n")
+              "        Tab t = new Tab();\n"
+              "        t.web = new WebView(service);\n"
+              "        t.web.setBackgroundColor(LOADING_BG);\n"
+              "        t.desktop = Prefs.desktopDefault(service);\n")
 
           rep("            public void onPageStarted(WebView view, String url, Bitmap fav) {\n                if (tab.popup && AdBlocker.isBlocked(url)) {\n",
-              "            public void onPageStarted(WebView view, String url, Bitmap fav) {\n                view.setBackgroundColor(LOADING_BG);\n                if (tab.popup && AdBlocker.isBlocked(url)) {\n")
+              "            public void onPageStarted(WebView view, String url, Bitmap fav) {\n"
+              "                view.setBackgroundColor(LOADING_BG);\n"
+              "                if (tab.popup && AdBlocker.isBlocked(url)) {\n")
 
           rep("            public void onPageFinished(WebView view, String url) {\n                if (url != null) tab.url = url;\n",
-              "            public void onPageFinished(WebView view, String url) {\n                view.setBackgroundColor(PAGE_BG);\n                if (url != null) tab.url = url;\n")
+              "            public void onPageFinished(WebView view, String url) {\n"
+              "                view.setBackgroundColor(PAGE_BG);\n"
+              "                if (url != null) tab.url = url;\n")
 
           p.write_text(s)
 
@@ -63,11 +74,11 @@ jobs:
           """
           t = t.replace(anchor, anchor + entry, 1)
           r.write_text(t)
-          PY
+          PYEOF
 
       - name: Commit and push
         run: |
           git config user.name "floating-inst-bot"
           git config user.email "floating-inst-bot@users.noreply.github.com"
           git add app/src/main/java/com/pally/floatinginst/FloatingWindow.java README.md
-          if git diff --cached --quiet; then echo "nothing to commit"; else git commit -m "v1.2.6: navy loading background in floating window and version log [skip ci]" && git push; fi
+          if git diff --cached --quiet; then echo "nothing to commit"; else git commit -m "v1.2.6: navy loading background and version log [skip ci]" && git push; fi
