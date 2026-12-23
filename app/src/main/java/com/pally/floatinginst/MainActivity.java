@@ -223,9 +223,15 @@ public class MainActivity extends Activity {
     private void handleExternalIntent(Intent intent) {
         if (intent == null || intent.getAction() == null) return;
         String url = null;
-        if (Intent.ACTION_VIEW.equals(intent.getAction()) && intent.getData() != null) {
+        String action = intent.getAction();
+        if (Intent.ACTION_VIEW.equals(action) && intent.getData() != null) {
             url = intent.getData().toString();
-        } else if (Intent.ACTION_SEND.equals(intent.getAction())) {
+        } else if (Intent.ACTION_WEB_SEARCH.equals(action)) {
+            String q = intent.getStringExtra(android.app.SearchManager.QUERY);
+            if (q == null) q = intent.getStringExtra("query");
+            if (q == null && intent.getData() != null) q = intent.getData().toString();
+            if (q != null && !q.trim().isEmpty()) url = Prefs.searchUrl(this, q.trim());
+        } else if (Intent.ACTION_SEND.equals(action)) {
             String text = intent.getStringExtra(Intent.EXTRA_TEXT);
             if (text != null) url = text.trim();
         }

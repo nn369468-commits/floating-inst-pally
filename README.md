@@ -15,6 +15,23 @@ touch the older `floating-inst` repository.
 
 ## Version log
 
+- **v1.2.4 (versionCode 7)** — links keep working when Chrome is frozen.
+  - **No «app not available» dialog**: when a link or `intent://` from inside a floating
+    window points at Chrome (`com.android.chrome`) or at any app/package that is disabled or
+    suspended (for example frozen by a root freezer app), Floating Inst. no longer launches it.
+    Any http/https address (or `browser_fallback_url`) opens in the floating window instead;
+    `googlechrome://` wrapper links and `market://` links fall back to the page inside the
+    floating window too. Non-web schemes whose app is unavailable show the app's own short toast.
+  - **External launch preflight**: before handing an intent to another app, the resolved activity
+    and its package are checked (enabled, not suspended, not Chrome, not Floating Inst. itself);
+    `ActivityNotFoundException` / `SecurityException` / any launch failure falls back to the
+    floating window when there is a web address.
+  - **Full browser candidate from other apps**: the exported main activity keeps its
+    `ACTION_VIEW` filter for `http` and `https` with `DEFAULT` + `BROWSABLE`, and gains an
+    `ACTION_WEB_SEARCH` filter; a `WEB_SEARCH` query opens the search results in a floating
+    window. No `autoVerify` and no priority, so nothing hijacks while Chrome is enabled.
+  - Downloads, ad block, settings, popup policy and the design from v1.2.3 are unchanged.
+
 - **v1.2.3 (versionCode 6)** — download controls, a full Settings screen and smoother app hand-offs.
   - **Confirm before downloading**: every download now opens a small sheet with the file name, its
     size (Content-Length when known, else «غير معروف»), the site it comes from, and two buttons:
