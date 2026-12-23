@@ -15,6 +15,22 @@ touch the older `floating-inst` repository.
 
 ## Version log
 
+- **v1.2.5 (versionCode 8)** — default browser.
+  - **«اجعل Floating Inst. هو المتصفح الافتراضي» button** on the home screen and in Settings.
+    On Android 10+ it opens the system's browser-role request (`RoleManager.ROLE_BROWSER`), with
+    the «Default apps» settings screen as a fallback; on Android 8–9 it opens a link chooser with
+    a note to pick Floating Inst. and tap «دائمًا». A status line shows whether Floating Inst. is
+    currently the default browser.
+  - **Manifest qualifies for the browser role**: the exported main activity keeps its
+    `ACTION_VIEW` filter for `http` and `https` with `DEFAULT` + `BROWSABLE` (no `autoVerify`,
+    no priority), the launcher filter gains `CATEGORY_APP_BROWSER`, and the app declares
+    `android.software.webview`. A link opened through the browser role loads in a floating
+    window and the activity finishes back to the app underneath. Links are never hijacked while
+    another browser is the default: only the explicit button asks for the role.
+  - **Help note in Settings**: «لو تطبيق تاني فشل يفتح لينك لأن كروم متجمّد: إما تفكّ تجميد كروم، أو تخلّي Floating Inst المتصفح الافتراضي».
+  - Nothing else changed: downloads, ad block, links/Chrome fallback, settings, popup policy and
+    design stay as in v1.2.4.
+
 - **v1.2.4 (versionCode 7)** — links keep working when Chrome is frozen.
   - **No «app not available» dialog**: when a link or `intent://` from inside a floating
     window points at Chrome (`com.android.chrome`) or at any app/package that is disabled or

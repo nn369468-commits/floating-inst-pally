@@ -27,6 +27,7 @@ import java.util.function.Consumer;
 public class SettingsActivity extends Activity {
 
     private LinearLayout quickLinksBox;
+    private TextView defaultBrowserStatus;
 
     @Override
     protected void attachBaseContext(Context base) {
@@ -38,6 +39,27 @@ public class SettingsActivity extends Activity {
         super.onCreate(savedInstanceState);
         Prefs.init(this);
         setContentView(build());
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        refreshDefaultBrowser();
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == DefaultBrowser.REQUEST_CODE) {
+            refreshDefaultBrowser();
+            Toast.makeText(this, DefaultBrowser.status(this), Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void refreshDefaultBrowser() {
+        if (defaultBrowserStatus != null) {
+            defaultBrowserStatus.setText(DefaultBrowser.status(this));
+        }
     }
 
     private View build() {
@@ -81,6 +103,7 @@ public class SettingsActivity extends Activity {
         content.addView(sectionCard(buildHomeCard(), getString(R.string.settings_home)));
         content.addView(sectionCard(buildDownloadCard(), getString(R.string.settings_downloads)));
         content.addView(sectionCard(buildLinksWindowsCard(), getString(R.string.settings_links_windows)));
+        content.addView(sectionCard(buildDefaultBrowserCard(), getString(R.string.default_browser_title)));
         content.addView(sectionCard(buildModesCard(), getString(R.string.settings_modes)));
         content.addView(sectionCard(buildAppearanceCard(), getString(R.string.settings_appearance)));
         content.addView(sectionCard(buildQuickLinksCard(), getString(R.string.settings_quick_links)));
@@ -215,6 +238,36 @@ public class SettingsActivity extends Activity {
         });
         box.addView(labelRow(getString(R.string.window_opacity)));
         box.addView(opacityRow);
+        return box;
+    }
+
+    // ------------------------------------------------------------ default browser
+
+    private View buildDefaultBrowserCard() {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+
+        defaultBrowserStatus = UiKit.text(this, DefaultBrowser.status(this), 12.5f,
+                getColor(R.color.text_dim), false);
+        defaultBrowserStatus.setLineSpacing(UiKit.dp(this, 3), 1f);
+        box.addView(defaultBrowserStatus);
+
+        TextView make = UiKit.button(this, getString(R.string.default_browser_make), true);
+        make.setOnClickListener(v -> {
+            if (!DefaultBrowser.request(this)) {
+                Toast.makeText(this, R.string.default_browser_failed, Toast.LENGTH_LONG).show();
+            }
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, UiKit.dp(this, 10), 0, 0);
+        box.addView(make, lp);
+
+        TextView help = UiKit.text(this, getString(R.string.default_browser_help), 12f,
+                getColor(R.color.text_dim), false);
+        help.setPadding(0, UiKit.dp(this, 10), 0, 0);
+        help.setLineSpacing(UiKit.dp(this, 3), 1f);
+        box.addView(help);
         return box;
     }
 
