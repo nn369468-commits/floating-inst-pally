@@ -31,7 +31,7 @@ jobs:
           P2: ${{ github.event.inputs.p2 }}
           P3: ${{ github.event.inputs.p3 }}
           P4: ${{ github.event.inputs.p4 }}
-          EXPECT: c10296b93dc69f34595c2d7a6a442b170ca98a9b8341c25e9b5aa4dfe8ba566f
+          EXPECT: 236f9a978efb1661201637fbee671478db09ffb432d10815e27746682302ac73
         run: |
           set -euo pipefail
           printf '%s%s%s%s' "$P1" "$P2" "$P3" "$P4" | base64 -d > /tmp/changes.tar.xz
