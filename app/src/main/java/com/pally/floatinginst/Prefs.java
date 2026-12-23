@@ -74,15 +74,6 @@ public final class Prefs {
         sp(c).edit().putBoolean("open_inside", on).apply();
     }
 
-    /** Hide the ad block from the sites that detect it: neutral stubs, no injected globals, popups neutralised natively. */
-    public static boolean stealthAds(Context c) {
-        return sp(c).getBoolean("stealth_ads", false);
-    }
-
-    public static void setStealthAds(Context c, boolean on) {
-        sp(c).edit().putBoolean("stealth_ads", on).apply();
-    }
-
     public static boolean dateFix(Context c) {
         return sp(c).getBoolean("date_fix", false);
     }

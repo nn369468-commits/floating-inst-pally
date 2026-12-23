@@ -163,11 +163,6 @@ public class SettingsActivity extends Activity {
                     Prefs.setOpenInside(this, on);
                     Toast.makeText(this, on ? R.string.open_inside_on : R.string.open_inside_off, Toast.LENGTH_SHORT).show();
                 }));
-        box.addView(toggleRow(getString(R.string.stealth_ads_default), Prefs.stealthAds(this),
-                on -> {
-                    Prefs.setStealthAds(this, on);
-                    Toast.makeText(this, on ? R.string.stealth_on : R.string.stealth_off, Toast.LENGTH_SHORT).show();
-                }));
         return box;
     }
 
@@ -233,7 +228,7 @@ public class SettingsActivity extends Activity {
     }
 
     private View buildAbout() {
-        String version = "1.2.1";
+        String version = "1.2.2";
         try {
             version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
         } catch (Exception ignored) {}

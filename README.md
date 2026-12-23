@@ -15,6 +15,11 @@ touch the older `floating-inst` repository.
 
 ## Version log
 
+- **v1.2.2 (versionCode 5)** — regression fix on top of v1.2.0.
+  - **Ad block restored**: v1.2.0's `shouldInterceptRequest` host blocker is back untouched (no injected ad scripts, no main-frame rewrite), with the extra ad/tracker hosts from v1.2.1 added to the list.
+  - **Downloads restored**: the v1.2.0 download path (WebView download listener to the built-in download manager). Removed the injected click/window.open shim, the script bridge, the download bar and the gateway helper from this build; they are pending for a later version.
+  - **No tab stealing**: `window.open`/`target=_blank` without a user tap is refused; a tapped popup opens as a background tab and never switches the current tab; a popup that loads an ad host is closed. The current window and tab stay on screen.
+  - Kept from v1.2.1: open links inside the browser toggle, the Android "open with" chooser entry, and the finished-download file options (open with, share, folder, delete).
 - **v1.2.1 (versionCode 4)**
   - **Open links inside the browser** (default on; window menu «افتح الروابط جوه المتصفح» and
     Settings): `intent://` links carrying an http(s) address (Chrome Custom Tabs, "open in app"
