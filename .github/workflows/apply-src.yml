@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       payload:
-        description: base64 tar.gz of the changed files
+        description: base64 xz of the changed files
         required: true
 
 permissions:
@@ -19,11 +19,14 @@ jobs:
       - name: Unpack the changed files and commit them to main
         env:
           PAYLOAD: ${{ github.event.inputs.payload }}
+          EXPECT: c10296b93dc69f34595c2d7a6a442b170ca98a9b8341c25e9b5aa4dfe8ba566f
         run: |
           set -euo pipefail
-          printf '%s' "$PAYLOAD" | base64 -d > /tmp/changes.tgz
-          tar tzf /tmp/changes.tgz
-          tar xzf /tmp/changes.tgz -C .
+          printf '%s' "$PAYLOAD" | base64 -d > /tmp/changes.tar.xz
+          echo "$EXPECT  /tmp/changes.tar.xz" | sha256sum -c -
+          python3 -c "import lzma; open('/tmp/changes.tar','wb').write(lzma.open('/tmp/changes.tar.xz','rb').read())"
+          tar xf /tmp/changes.tar -C .
+          git status --short
           git config user.name "nn369468-commits"
           git config user.email "nn369468@gmail.com"
           git add -A
